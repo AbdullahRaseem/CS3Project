@@ -1,59 +1,32 @@
-import Navbar from "./components/Navbar";
+
+import { useState } from "react";
+import Login from "./components/Login";
+import Home from "./components/Home";
 import "./App.css";
 
 function App() {
-  return (
-    <div className="app">
-      <Navbar />
+    const [username, setUsername] = useState(null);
 
-      <section id="home" className="hero">
-        <h1>Build Your Perfect Workout</h1>
+    function handleLogin(user) {
+        setUsername(user);
+    }
 
-        <p>
-          Create personalized workout plans based on your goals and your gym's
-          equipment.
-        </p>
+    function handleLogout() {
+        setUsername(null);
+    }
 
-        
-        <button
-          onClick={() => {
-            document.getElementById("planner").scrollIntoView({
-            behavior: "smooth"
-            });
-          }}
-        >
-  Get Started
-</button>
-
-      </section>
-
-      <section id="exercises" className="section">
-        <h2>Explore Exercises</h2>
-
-        <div className="cards">
-          <div className="card">
-            <h3>Chest</h3>
-            <p>Exercises for your chest muscles.</p>
-          </div>
-
-          <div className="card">
-            <h3>Back</h3>
-            <p>Exercises for your back muscles.</p>
-          </div>
-
-          <div className="card">
-            <h3>Legs</h3>
-            <p>Exercises for your leg muscles.</p>
-          </div>
+    return (
+        <div>
+            {username ? (
+                <Home
+                    username={username}
+                    onLogout={handleLogout}
+                />
+            ) : (
+                <Login onLogin={handleLogin} />
+            )}
         </div>
-      </section>
-
-      <section id="planner" className="section">
-        <h2>Workout Planner</h2>
-        <p>Your custom workout plans will appear here.</p>
-      </section>
-    </div>
-  );
+    );
 }
 
 export default App;
