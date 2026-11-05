@@ -1,17 +1,10 @@
+import Navbar from "./components/Navbar";
 import "./App.css";
 
 function App() {
   return (
     <div className="app">
-      <nav className="navbar">
-        <h2>GymFit Planner</h2>
-
-        <div className="nav-links">
-          <a href="#home">Home</a>
-          <a href="#exercises">Exercises</a>
-          <a href="#planner">Workout Planner</a>
-        </div>
-      </nav>
+      <Navbar />
 
       <section id="home" className="hero">
         <h1>Build Your Perfect Workout</h1>
@@ -21,7 +14,17 @@ function App() {
           equipment.
         </p>
 
-        <button>Get Started</button>
+        
+        <button
+          onClick={() => {
+            document.getElementById("planner").scrollIntoView({
+            behavior: "smooth"
+            });
+          }}
+        >
+  Get Started
+</button>
+
       </section>
 
       <section id="exercises" className="section">
