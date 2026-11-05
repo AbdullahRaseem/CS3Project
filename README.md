@@ -1,16 +1,22 @@
-# React + Vite
+# Workout Planner
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Firebase / Firestore setup
 
-Currently, two official plugins are available:
+This project uses Firebase Firestore to store app data.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
+2. Add a Web app to the project and copy its Firebase configuration values.
+3. In the Firebase Console, create a Firestore database.
+4. Copy `.env.example` to `.env` and replace the example values with the values from your Firebase Web app configuration. Keep `.env` local; it is ignored by Git.
+5. Restart the Vite development server after changing `.env`.
 
-## React Compiler
+The initialized Firestore database is exported as `db` from `src/firebase.js`. Import it in the code that reads or writes data, for example:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```js
+import { collection, addDoc } from "firebase/firestore";
+import { db } from "./firebase";
 
-## Expanding the ESLint configuration
+await addDoc(collection(db, "workouts"), { name: "Upper body" });
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Configure Firestore Security Rules in the Firebase Console before storing real user data. Firebase web configuration values identify the project; they are not a substitute for database security rules.
