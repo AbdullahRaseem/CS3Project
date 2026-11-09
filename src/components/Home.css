@@ -1,0 +1,269 @@
+
+/* MAIN HOMEPAGE */
+
+.gym-home {
+  min-height: 100vh;
+  background: #110c1d;
+  color: white;
+  padding: 25px 20px 110px;
+}
+
+/* HEADER */
+
+.gym-header {
+  max-width: 1000px;
+  margin: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.gym-header h2 {
+  color: #55c5ff;
+  margin: 0;
+  font-size: 25px;
+}
+
+.gym-header p {
+  color: #aaa3bc;
+  font-size: 13px;
+}
+
+.logout-btn {
+  background: #292038;
+  color: white;
+  border: 1px solid #4c3c62;
+  padding: 10px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+/* WELCOME SECTION */
+
+.gym-welcome {
+  max-width: 1000px;
+  margin: 45px auto 30px;
+}
+
+.gym-welcome p {
+  color: #55c5ff;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.gym-welcome h1 {
+  font-size: 38px;
+  margin: 10px 0;
+}
+
+.gym-welcome span {
+  color: #aaa3bc;
+}
+
+/* GYM SELECTOR */
+
+.gym-selector {
+  max-width: 1000px;
+  margin: 25px auto;
+  background: #211930;
+  border-radius: 18px;
+  padding: 25px;
+}
+
+.gym-selector h3 {
+  margin-top: 0;
+}
+
+.gym-selector select {
+  width: 100%;
+  padding: 14px;
+  background: #342944;
+  color: white;
+  border: 1px solid #57466d;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.gym-selector p {
+  color: #aaa3bc;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* FEATURED WORKOUT */
+
+.gym-featured {
+  max-width: 1000px;
+  margin: 25px auto;
+  padding: 35px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #30204b, #192a50);
+  border: 1px solid #7857b2;
+}
+
+.gym-featured > p {
+  color: #55c5ff;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.gym-featured h2 {
+  font-size: 34px;
+  margin: 12px 0;
+}
+
+.gym-featured span {
+  display: block;
+  max-width: 400px;
+  color: #c9c2d6;
+  line-height: 1.6;
+}
+
+.gym-featured button,
+.gym-selector button {
+  margin-top: 25px;
+  background: #55c5ff;
+  color: #101525;
+  border: none;
+  padding: 14px 24px;
+  border-radius: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.gym-featured button:hover,
+.gym-selector button:hover {
+  background: #8ad9ff;
+}
+
+/* MUSCLE GROUPS */
+
+.gym-muscles {
+  max-width: 1000px;
+  margin: 40px auto;
+}
+
+.gym-muscles h2 {
+  margin-bottom: 8px;
+}
+
+.gym-muscles > p {
+  color: #aaa3bc;
+}
+
+.muscle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-top: 25px;
+}
+
+.muscle-card {
+  background: #211930;
+  color: white;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  padding: 25px;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.muscle-card:hover {
+  background: #30243f;
+  transform: translateY(-4px);
+}
+
+.muscle-card.selected {
+  background: #292344;
+  border-color: #55c5ff;
+}
+
+.muscle-card > span {
+  font-size: 30px;
+}
+
+.muscle-card h3 {
+  margin: 15px 0 8px;
+}
+
+.muscle-card p {
+  color: #aaa3bc;
+  font-size: 13px;
+}
+
+/* OTHER PAGES */
+
+.gym-page {
+  max-width: 1000px;
+  margin: 50px auto;
+  min-height: 60vh;
+}
+
+.gym-page h1 {
+  font-size: 32px;
+}
+
+/* BOTTOM NAVIGATION */
+
+.gym-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: #211930;
+  display: flex;
+  justify-content: space-around;
+  border-top: 1px solid #3a2c4d;
+  padding: 10px;
+  z-index: 100;
+}
+
+.gym-bottom-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: #aaa3bc;
+  border: none;
+  padding: 10px 15px;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.gym-bottom-nav button span {
+  font-size: 12px;
+}
+
+.gym-bottom-nav button.active {
+  color: #55c5ff;
+  background: #292344;
+  border-radius: 12px;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .gym-welcome h1 {
+    font-size: 30px;
+  }
+
+  .gym-featured {
+    padding: 25px;
+  }
+
+  .muscle-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .muscle-card {
+    padding: 18px;
+  }
+
+  .gym-bottom-nav button {
+    padding: 10px 6px;
+  }
+}
