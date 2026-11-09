@@ -1,31 +1,49 @@
 
-import Home from "./components/Home";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+import { auth } from "./firebase";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+
 import Login from "./components/Login";
-import "./App.css";
+import Home from "./components/Home";
 
 function App() {
-  const [username, setUsername] = useState(null);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  function handleLogin(user) {
-    setUsername(user);
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  async function handleLogout() {
+    try {
+      await signOut(auth);
+      setUser(null);
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
   }
 
-  function handleLogout() {
-    setUsername(null);
+  if (loading) {
+    return <p>Loading GymFit Planner...</p>;
+  }
+
+  if (user) {
+    return (
+      <Home
+        user={user}
+        onLogout={handleLogout}
+      />
+    );
   }
 
   return (
-    <div>
-      {username ? (
-        <Home
-          username={username}
-          onLogout={handleLogout}
-        />
-      ) : (
-        <Login onLogin={handleLogin} />
-      )}
-    </div>
+    <Login onLogin={setUser} />
   );
 }
 

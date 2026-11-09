@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -16,11 +17,13 @@ const missingConfig = Object.entries(firebaseConfig)
 
 if (missingConfig.length > 0) {
   throw new Error(
-    `Missing Firebase configuration: ${missingConfig.join(", ")}. ` +
-      "Add these values to your .env file.",
+    `Missing Firebase configuration: ${missingConfig.join(", ")}`
   );
 }
 
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+const app = getApps().length > 0
+  ? getApp()
+  : initializeApp(firebaseConfig);
 
 export const db = getFirestore(app);
+export const auth = getAuth(app);

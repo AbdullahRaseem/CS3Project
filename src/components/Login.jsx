@@ -2,53 +2,41 @@
 import { useState } from "react";
 import "./Login.css";
 
+import SignIn from "./SignIn";
+import SignUp from "./SignUp";
+
 function Login({ onLogin }) {
-  const [username, setUsername] = useState("");
-
-  function handleSubmit(event) {
-    event.preventDefault();
-
-    if (username.trim() === "") {
-      alert("Please enter your username.");
-      return;
-    }
-
-    onLogin(username.trim());
-  }
+  const [activeScreen, setActiveScreen] = useState("signin");
 
   return (
     <div className="login-page">
+
       <div className="login-card">
 
+        {/* LOGO */}
         <div className="login-logo">💪</div>
 
         <h1>GymFit Planner</h1>
 
-        <p>
+        <p className="login-subtitle">
           Your gym. Your goals. Your workout.
         </p>
 
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="username">
-            Username
-          </label>
-
-          <input
-            id="username"
-            type="text"
-            placeholder="Enter your username"
-            value={username}
-            onChange={(event) =>
-              setUsername(event.target.value)
-            }
+        {/* AUTHENTICATION SCREENS */}
+        {activeScreen === "signin" ? (
+          <SignIn
+            onLogin={onLogin}
+            onSwitch={() => setActiveScreen("signup")}
           />
-
-          <button type="submit">
-            Get Started →
-          </button>
-        </form>
+        ) : (
+          <SignUp
+            onLogin={onLogin}
+            onSwitch={() => setActiveScreen("signin")}
+          />
+        )}
 
       </div>
+
     </div>
   );
 }

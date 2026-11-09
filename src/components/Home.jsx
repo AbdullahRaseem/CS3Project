@@ -13,7 +13,7 @@ const muscleGroups = [
   { name: "Abs", emoji: "⚡" }
 ];
 
-function Home({ username, onLogout }) {
+function Home({ user, onLogout }) {
 
   // Stores the selected gym
   const [selectedGym, setSelectedGym] = useState("lakeway");
@@ -26,9 +26,9 @@ function Home({ username, onLogout }) {
 
   // Display name from login
   const displayName =
-    typeof username === "string"
-      ? username
-      : username?.displayName || username?.email || "Athlete";
+  user?.displayName ||
+  user?.email?.split("@")[0] ||
+  "Athlete";
 
   return (
     <div className="gym-home">
@@ -173,21 +173,24 @@ function Home({ username, onLogout }) {
         </main>
       )}
 
-      {/* PROFILE PAGE */}
-      {activePage === "Profile" && (
-        <main className="gym-page">
-          <h1>Your Profile</h1>
+{/* PROFILE PAGE */}
+{activePage === "Profile" && (
+  <main className="gym-page">
+    <h1>Your Profile</h1>
 
-          <div className="gym-selector">
-            <h3>Account Information</h3>
-            <p>Username: {displayName}</p>
+    <div className="gym-selector">
+      <h3>Account Information</h3>
 
-            <button onClick={onLogout}>
-              Log Out
-            </button>
-          </div>
-        </main>
-      )}
+      <p>Username: {displayName}</p>
+      <p>Email: {user?.email}</p>
+      <p>User ID: {user?.uid}</p>
+
+      <button onClick={onLogout}>
+        Log Out
+      </button>
+    </div>
+  </main>
+)}
 
       {/* BOTTOM NAVIGATION */}
       <nav className="gym-bottom-nav">
