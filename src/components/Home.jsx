@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import "./Home.css";
+import TrackingPages from "./TrackingPages";
 
 // Muscle groups shown on the homepage
 const muscleGroups = [
@@ -158,19 +159,8 @@ function Home({ user, onLogout }) {
         </main>
       )}
 
-      {/* PROGRESS PAGE */}
-      {activePage === "Progress" && (
-        <main className="gym-page">
-          <h1>Your Progress</h1>
-
-          <div className="gym-selector">
-            <h3>Workout Statistics</h3>
-            <p>
-              Your completed workouts and progress
-              will appear here.
-            </p>
-          </div>
-        </main>
+      {["Progress", "Calendar", "Nutrition"].includes(activePage) && (
+        <TrackingPages key={activePage} page={activePage} user={user} />
       )}
 
 {/* PROFILE PAGE */}
@@ -197,6 +187,7 @@ function Home({ user, onLogout }) {
 
         <button
           className={activePage === "Home" ? "active" : ""}
+          aria-current={activePage === "Home" ? "page" : undefined}
           onClick={() => setActivePage("Home")}
         >
           🏠
@@ -205,6 +196,7 @@ function Home({ user, onLogout }) {
 
         <button
           className={activePage === "Workouts" ? "active" : ""}
+          aria-current={activePage === "Workouts" ? "page" : undefined}
           onClick={() => setActivePage("Workouts")}
         >
           🏋️
@@ -213,6 +205,7 @@ function Home({ user, onLogout }) {
 
         <button
           className={activePage === "Progress" ? "active" : ""}
+          aria-current={activePage === "Progress" ? "page" : undefined}
           onClick={() => setActivePage("Progress")}
         >
           📊
@@ -220,7 +213,26 @@ function Home({ user, onLogout }) {
         </button>
 
         <button
+          className={activePage === "Calendar" ? "active" : ""}
+          aria-current={activePage === "Calendar" ? "page" : undefined}
+          onClick={() => setActivePage("Calendar")}
+        >
+          📅
+          <span>Calendar</span>
+        </button>
+
+        <button
+          className={activePage === "Nutrition" ? "active" : ""}
+          aria-current={activePage === "Nutrition" ? "page" : undefined}
+          onClick={() => setActivePage("Nutrition")}
+        >
+          🍎
+          <span>Nutrition</span>
+        </button>
+
+        <button
           className={activePage === "Profile" ? "active" : ""}
+          aria-current={activePage === "Profile" ? "page" : undefined}
           onClick={() => setActivePage("Profile")}
         >
           👤

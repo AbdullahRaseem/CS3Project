@@ -3,8 +3,8 @@
 
 .gym-home {
   min-height: 100vh;
-  background: #110c1d;
-  color: white;
+  background: var(--gym-canvas);
+  color: var(--gym-text);
   padding: 25px 20px 110px;
 }
 
@@ -19,20 +19,20 @@
 }
 
 .gym-header h2 {
-  color: #55c5ff;
+  color: var(--gym-accent);
   margin: 0;
   font-size: 25px;
 }
 
 .gym-header p {
-  color: #aaa3bc;
+  color: var(--gym-muted);
   font-size: 13px;
 }
 
 .logout-btn {
-  background: #292038;
-  color: white;
-  border: 1px solid #4c3c62;
+  background: var(--gym-secondary);
+  color: var(--gym-text);
+  border: 1px solid var(--gym-border);
   padding: 10px 16px;
   border-radius: 10px;
   cursor: pointer;
@@ -46,7 +46,7 @@
 }
 
 .gym-welcome p {
-  color: #55c5ff;
+  color: var(--gym-accent);
   font-size: 12px;
   font-weight: bold;
   letter-spacing: 1px;
@@ -58,7 +58,7 @@
 }
 
 .gym-welcome span {
-  color: #aaa3bc;
+  color: var(--gym-muted);
 }
 
 /* GYM SELECTOR */
@@ -66,8 +66,8 @@
 .gym-selector {
   max-width: 1000px;
   margin: 25px auto;
-  background: #211930;
-  border-radius: 18px;
+  background: var(--gym-card);
+  border-radius: var(--gym-card-radius);
   padding: 25px;
 }
 
@@ -78,15 +78,15 @@
 .gym-selector select {
   width: 100%;
   padding: 14px;
-  background: #342944;
-  color: white;
-  border: 1px solid #57466d;
+  background: var(--gym-field);
+  color: var(--gym-text);
+  border: 1px solid var(--gym-border);
   border-radius: 10px;
   font-size: 15px;
 }
 
 .gym-selector p {
-  color: #aaa3bc;
+  color: var(--gym-muted);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -103,7 +103,7 @@
 }
 
 .gym-featured > p {
-  color: #55c5ff;
+  color: var(--gym-accent);
   font-size: 12px;
   font-weight: bold;
   letter-spacing: 1px;
@@ -117,25 +117,25 @@
 .gym-featured span {
   display: block;
   max-width: 400px;
-  color: #c9c2d6;
+  color: var(--gym-muted);
   line-height: 1.6;
 }
 
 .gym-featured button,
 .gym-selector button {
   margin-top: 25px;
-  background: #55c5ff;
-  color: #101525;
+  background: var(--gym-accent);
+  color: var(--gym-ink);
   border: none;
   padding: 14px 24px;
-  border-radius: 12px;
+  border-radius: var(--gym-control-radius);
   font-weight: bold;
   cursor: pointer;
 }
 
 .gym-featured button:hover,
 .gym-selector button:hover {
-  background: #8ad9ff;
+  background: var(--gym-accent-hover);
 }
 
 /* MUSCLE GROUPS */
@@ -150,7 +150,7 @@
 }
 
 .gym-muscles > p {
-  color: #aaa3bc;
+  color: var(--gym-muted);
 }
 
 .muscle-grid {
@@ -161,10 +161,10 @@
 }
 
 .muscle-card {
-  background: #211930;
-  color: white;
+  background: var(--gym-card);
+  color: var(--gym-text);
   border: 2px solid transparent;
-  border-radius: 18px;
+  border-radius: var(--gym-card-radius);
   padding: 25px;
   text-align: left;
   cursor: pointer;
@@ -177,8 +177,8 @@
 }
 
 .muscle-card.selected {
-  background: #292344;
-  border-color: #55c5ff;
+  background: var(--gym-selected);
+  border-color: var(--gym-accent);
 }
 
 .muscle-card > span {
@@ -190,7 +190,7 @@
 }
 
 .muscle-card p {
-  color: #aaa3bc;
+  color: var(--gym-muted);
   font-size: 13px;
 }
 
@@ -213,11 +213,11 @@
   bottom: 0;
   left: 0;
   width: 100%;
-  background: #211930;
+  background: var(--gym-card);
   display: flex;
   justify-content: space-around;
-  border-top: 1px solid #3a2c4d;
-  padding: 10px;
+  border-top: 1px solid var(--gym-divider);
+  padding: 10px 10px max(10px, env(safe-area-inset-bottom));
   z-index: 100;
 }
 
@@ -227,7 +227,7 @@
   align-items: center;
   gap: 5px;
   background: transparent;
-  color: #aaa3bc;
+  color: var(--gym-muted);
   border: none;
   padding: 10px 15px;
   font-size: 22px;
@@ -239,9 +239,9 @@
 }
 
 .gym-bottom-nav button.active {
-  color: #55c5ff;
-  background: #292344;
-  border-radius: 12px;
+  color: var(--gym-accent);
+  background: var(--gym-selected);
+  border-radius: var(--gym-control-radius);
 }
 
 /* MOBILE */
@@ -264,6 +264,14 @@
   }
 
   .gym-bottom-nav button {
-    padding: 10px 6px;
+    flex: 1;
+    min-width: 0;
+    padding: 8px 2px;
+    font-size: 19px;
   }
+}
+
+@media (max-width: 600px) {
+  .gym-bottom-nav { padding-inline: 4px; }
+  .gym-bottom-nav button span { font-size: clamp(10px, 2.4vw, 12px); }
 }

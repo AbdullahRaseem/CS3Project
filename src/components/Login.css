@@ -6,19 +6,19 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  background: #101114;
+  background: var(--gym-canvas);
   padding: 24px;
   box-sizing: border-box;
-  color: white;
+  color: var(--gym-text);
 }
 
 /* LOGIN CARD */
 .login-card {
   width: 100%;
   max-width: 430px;
-  background: #1c1d22;
-  border: 1px solid #303139;
-  border-radius: 22px;
+  background: var(--gym-card);
+  border: 1px solid var(--gym-border);
+  border-radius: var(--gym-card-radius);
   padding: 38px;
   box-sizing: border-box;
   text-align: center;
@@ -35,11 +35,11 @@
   font-size: 30px;
   font-weight: 800;
   margin: 0;
-  color: white;
+  color: var(--gym-text);
 }
 
 .login-subtitle {
-  color: #a5a6b0;
+  color: var(--gym-muted);
   font-size: 14px;
   margin-top: 10px;
   margin-bottom: 30px;
@@ -49,11 +49,11 @@
 .auth-content h2 {
   font-size: 23px;
   margin-bottom: 8px;
-  color: white;
+  color: var(--gym-text);
 }
 
 .auth-description {
-  color: #a5a6b0;
+  color: var(--gym-muted);
   font-size: 14px;
   margin-bottom: 25px;
 }
@@ -67,7 +67,7 @@
 }
 
 .auth-content label {
-  color: #e5e5e8;
+  color: var(--gym-text);
   font-size: 14px;
   font-weight: 600;
   margin-top: 8px;
@@ -77,21 +77,20 @@
   width: 100%;
   box-sizing: border-box;
   padding: 14px 15px;
-  border: 1px solid #393a44;
+  border: 1px solid var(--gym-border);
   border-radius: 10px;
-  background: #121318;
-  color: white;
+  background: var(--gym-field);
+  color: var(--gym-text);
   font-size: 14px;
-  outline: none;
   transition: border 0.2s;
 }
 
 .auth-content input:focus {
-  border-color: #7c5cff;
+  border-color: var(--gym-accent);
 }
 
 .auth-content input::placeholder {
-  color: #777985;
+  color: var(--gym-muted);
 }
 
 /* SUBMIT BUTTON */
@@ -99,9 +98,9 @@
   margin-top: 18px;
   padding: 14px;
   border: none;
-  border-radius: 11px;
-  background: linear-gradient(90deg, #7657ff, #a34dff);
-  color: white;
+  border-radius: var(--gym-control-radius);
+  background: var(--gym-accent);
+  color: var(--gym-ink);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -109,7 +108,7 @@
 }
 
 .auth-content form button:hover {
-  opacity: 0.9;
+  background: var(--gym-accent-hover);
   transform: translateY(-2px);
 }
 
@@ -123,11 +122,11 @@
 .auth-switch {
   margin-top: 25px;
   padding-top: 18px;
-  border-top: 1px solid #34353d;
+  border-top: 1px solid var(--gym-divider);
 }
 
 .auth-switch p {
-  color: #a5a6b0;
+  color: var(--gym-muted);
   font-size: 14px;
   margin-bottom: 8px;
 }
@@ -135,14 +134,14 @@
 .auth-switch-btn {
   background: transparent;
   border: none;
-  color: #a78bfa;
+  color: var(--gym-accent);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .auth-switch-btn:hover {
-  color: #c4b5fd;
+  color: var(--gym-accent-hover);
   text-decoration: underline;
 }
 
