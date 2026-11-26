@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { catalog, dateLabel, exerciseUnit, localDay, makeId, starterRoutines, volume } from "../data/planner";
 
-export default function Tracker({ page, data, update, today }) {
+export default function Tracker({ page, data, update, today, start }) {
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(() => new Date(today + "T12:00:00"));
   const [exercise, setExercise] = useState("");
@@ -24,8 +24,8 @@ export default function Tracker({ page, data, update, today }) {
       setNotice("That routine is already scheduled for this date.");
       return;
     }
+    if (!update({ [key]: [...data[key], { ...values, ...fields, id: makeId() }] })) return;
     setNotice(key === "scheduled" ? "Workout scheduled." : "");
-    update({ [key]: [...data[key], { ...values, ...fields, id: makeId() }] });
     form.reset();
   }
   function logWorkout(event) {
@@ -40,7 +40,7 @@ export default function Tracker({ page, data, update, today }) {
         id: makeId(), exercise: movement, weight: Number(weight), amount: Number(amount),
       })),
     };
-    update({ history: [entry, ...data.history].sort((a, b) => b.created - a.created) });
+    if (!update({ history: [entry, ...data.history].sort((a, b) => b.created - a.created) })) return;
     form.reset();
     setNotice("Workout saved.");
   }
@@ -75,7 +75,7 @@ export default function Tracker({ page, data, update, today }) {
       <p role="status">{notice}</p>
       {data.scheduled.filter((item) => item.day === selected).map((item) => {
         const routine = routines.find((entry) => entry.id === item.routine);
-        return <div className="planner-row" key={item.id}>{routine?.name ?? "Removed routine"}<div className="actions"><button className="secondary" onClick={() => remove("scheduled", item.id)}>Remove</button></div></div>;
+        return <div className="planner-row" key={item.id}>{routine?.name ?? "Removed routine"}<div className="actions">{routine && <button onClick={() => start(routine, item.id)}>Start workout</button>}<button className="secondary" onClick={() => remove("scheduled", item.id)}>Remove</button></div></div>;
       })}
       {data.history.filter((item) => item.day === selected).map((item) => <p key={item.id}>✓ {item.name}</p>)}
     </section></div>

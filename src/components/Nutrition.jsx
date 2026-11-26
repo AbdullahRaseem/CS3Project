@@ -22,7 +22,7 @@ export default function Nutrition({ data, update, today }) {
     const fields = Object.fromEntries(new FormData(form));
     if (!fields.name.trim() || !fields.brand.trim() || !fields.serving.trim()) return;
     const food = { ...fields, id: makeId(), ...Object.fromEntries(macroFields.map((key) => [key, Number(fields[key])])) };
-    update({ foods: [food, ...data.foods] });
+    if (!update({ foods: [food, ...data.foods] })) return;
     form.reset();
     setQuery(food.name);
   }
@@ -42,7 +42,7 @@ export default function Nutrition({ data, update, today }) {
     const form = event.currentTarget;
     const { name, directions } = Object.fromEntries(new FormData(form));
     if (!name.trim() || !ingredients.length) return;
-    update({ recipes: [{ id: makeId(), name: name.trim(), directions: directions.trim(), ingredients }, ...data.recipes] });
+    if (!update({ recipes: [{ id: makeId(), name: name.trim(), directions: directions.trim(), ingredients }, ...data.recipes] })) return;
     setIngredients([]);
     form.reset();
   }
@@ -54,7 +54,7 @@ export default function Nutrition({ data, update, today }) {
         event.preventDefault();
         const calories = Number(new FormData(event.currentTarget).get("calories"));
         if (calories < 1 || calories > 15000) return;
-        update({ preferences: { ...data.preferences, calories } });
+        if (!update({ preferences: { ...data.preferences, calories } })) return;
         setGoalStatus("Calorie goal saved.");
       }}>
         <label>Daily calorie goal<input key={target} name="calories" type="number" min="1" max="15000" required defaultValue={target} onChange={() => setGoalStatus("")} /></label>

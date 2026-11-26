@@ -1,7 +1,13 @@
 
 import { useState } from "react";
 import "./Home.css";
-import TrackingPages from "./TrackingPages";
+import usePlannerData from "./usePlannerData";
+import ExerciseLibrary from "./ExerciseLibrary";
+import Training from "./Training";
+import Tracker from "./Tracker";
+import Nutrition from "./Nutrition";
+import { defaultGyms } from "../data/planner";
+import "./Planner.css";
 
 // Muscle groups shown on the homepage
 const muscleGroups = [
@@ -16,14 +22,43 @@ const muscleGroups = [
 
 function Home({ user, onLogout }) {
 
-  // Stores the selected gym
-  const [selectedGym, setSelectedGym] = useState("lakeway");
+  const { data, update, storageError, today } = usePlannerData(user);
+  const gyms = data.gyms.some((gym) => gym.id === "home") ? data.gyms : [...data.gyms, defaultGyms[1]];
+  const gym = gyms.find((item) => item.id === data.selectedGym) ?? gyms[0];
+  const [session, setSession] = useState(null);
+  const [focus, setFocus] = useState(null);
 
   // Stores the selected muscle group
   const [selectedMuscle, setSelectedMuscle] = useState("Chest");
 
   // Controls which page is displayed
   const [activePage, setActivePage] = useState("Home");
+
+  function navigate(page) {
+    setActivePage(page);
+    window.scrollTo(0, 0);
+  }
+
+  function openWorkout(muscle) {
+    setFocus((previous) => ({ muscle, revision: (previous?.revision ?? 0) + 1 }));
+    navigate("Workouts");
+  }
+
+  function startWorkout(routine, scheduledId) {
+    if (!session) setSession({ routine, gym: routine.gym || gym.id, started: new Date().getTime(), scheduledId });
+    navigate("Workouts");
+  }
+
+  function finishWorkout(entry) {
+    const saved = update({
+      history: [entry, ...data.history],
+      scheduled: data.scheduled.filter((item) => item.id !== session.scheduledId),
+    });
+    if (saved) {
+      setSession(null);
+      navigate("Progress");
+    }
+  }
 
   // Display name from login
   const displayName =
@@ -63,15 +98,11 @@ function Home({ user, onLogout }) {
             <h3>📍 Your Gym</h3>
 
             <select
-              value={selectedGym}
-              onChange={(event) => setSelectedGym(event.target.value)}
+              aria-label="Your gym"
+              value={gym.id}
+              onChange={(event) => update({ selectedGym: event.target.value, gyms })}
             >
-              <option value="lakeway">
-                Crunch Fitness - Lakeway
-              </option>
-              <option value="custom">
-                My Custom Gym
-              </option>
+              {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
 
             <p>
@@ -92,7 +123,7 @@ function Home({ user, onLogout }) {
             </span>
 
             <button
-              onClick={() => setActivePage("Workouts")}
+              onClick={() => openWorkout(selectedMuscle)}
             >
               View Workout →
             </button>
@@ -115,9 +146,10 @@ function Home({ user, onLogout }) {
                       ? "muscle-card selected"
                       : "muscle-card"
                   }
-                  onClick={() =>
-                    setSelectedMuscle(muscle.name)
-                  }
+                  onClick={() => {
+                    setSelectedMuscle(muscle.name);
+                    openWorkout(muscle.name);
+                  }}
                 >
                   <span>{muscle.emoji}</span>
                   <h3>{muscle.name}</h3>
@@ -130,37 +162,20 @@ function Home({ user, onLogout }) {
         </main>
       )}
 
-      {/* WORKOUT PAGE */}
-      {activePage === "Workouts" && (
-        <main className="gym-page">
-          <h1>Your Workout</h1>
-
-          <div className="gym-selector">
-            <h3>{selectedMuscle} Workout</h3>
-
-            <p>
-              Selected Gym:{" "}
-              {selectedGym === "lakeway"
-                ? "Crunch Fitness - Lakeway"
-                : "My Custom Gym"}
-            </p>
-
-            <p>
-              Your personalized workout exercises
-              will appear here.
-            </p>
-
-            <button
-              onClick={() => setActivePage("Home")}
-            >
-              Choose Another Muscle
-            </button>
-          </div>
-        </main>
-      )}
-
+      {storageError && <p role="alert">Changes could not be saved in this browser.</p>}
+      <div className="planner tracking-pages" hidden={activePage !== "Workouts"}>
+        <Training data={{ ...data, gyms }} update={update} gym={gym} focus={focus}
+          session={session} start={startWorkout} finish={finishWorkout} cancel={() => setSession(null)} />
+      </div>
+      {activePage === "Exercises" && <ExerciseLibrary />}
       {["Progress", "Calendar", "Nutrition"].includes(activePage) && (
-        <TrackingPages key={activePage} page={activePage} user={user} />
+        <div className="planner tracking-pages">
+          {activePage === "Nutrition" ? (
+            <Nutrition data={data} update={update} today={today} />
+          ) : (
+            <Tracker key={activePage} page={activePage} data={data} update={update} today={today} start={startWorkout} />
+          )}
+        </div>
       )}
 
 {/* PROFILE PAGE */}
@@ -188,7 +203,7 @@ function Home({ user, onLogout }) {
         <button
           className={activePage === "Home" ? "active" : ""}
           aria-current={activePage === "Home" ? "page" : undefined}
-          onClick={() => setActivePage("Home")}
+          onClick={() => navigate("Home")}
         >
           🏠
           <span>Home</span>
@@ -197,16 +212,25 @@ function Home({ user, onLogout }) {
         <button
           className={activePage === "Workouts" ? "active" : ""}
           aria-current={activePage === "Workouts" ? "page" : undefined}
-          onClick={() => setActivePage("Workouts")}
+          onClick={() => navigate("Workouts")}
         >
           🏋️
           <span>Workouts</span>
         </button>
 
         <button
+          className={activePage === "Exercises" ? "active" : ""}
+          aria-current={activePage === "Exercises" ? "page" : undefined}
+          onClick={() => navigate("Exercises")}
+        >
+          📚
+          <span>Exercises</span>
+        </button>
+
+        <button
           className={activePage === "Progress" ? "active" : ""}
           aria-current={activePage === "Progress" ? "page" : undefined}
-          onClick={() => setActivePage("Progress")}
+          onClick={() => navigate("Progress")}
         >
           📊
           <span>Progress</span>
@@ -215,7 +239,7 @@ function Home({ user, onLogout }) {
         <button
           className={activePage === "Calendar" ? "active" : ""}
           aria-current={activePage === "Calendar" ? "page" : undefined}
-          onClick={() => setActivePage("Calendar")}
+          onClick={() => navigate("Calendar")}
         >
           📅
           <span>Calendar</span>
@@ -224,7 +248,7 @@ function Home({ user, onLogout }) {
         <button
           className={activePage === "Nutrition" ? "active" : ""}
           aria-current={activePage === "Nutrition" ? "page" : undefined}
-          onClick={() => setActivePage("Nutrition")}
+          onClick={() => navigate("Nutrition")}
         >
           🍎
           <span>Nutrition</span>
@@ -233,7 +257,7 @@ function Home({ user, onLogout }) {
         <button
           className={activePage === "Profile" ? "active" : ""}
           aria-current={activePage === "Profile" ? "page" : undefined}
-          onClick={() => setActivePage("Profile")}
+          onClick={() => navigate("Profile")}
         >
           👤
           <span>Profile</span>
