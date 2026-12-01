@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { catalog, dateLabel, exerciseUnit, localDay, makeId, starterRoutines, volume } from "../data/planner";
+import { filterExercises } from "../data/exercises";
+import { dateLabel, exerciseUnit, localDay, makeId, starterRoutines, volume } from "../data/planner";
 
-export default function Tracker({ page, data, update, today, start }) {
-  const [selected, setSelected] = useState(today);
-  const [month, setMonth] = useState(() => new Date(today + "T12:00:00"));
+export default function Tracker({ page, data, update, today, initialDay = today, start, gym, catalog }) {
+  const [selected, setSelected] = useState(initialDay);
+  const [month, setMonth] = useState(() => new Date(initialDay + "T12:00:00"));
   const [exercise, setExercise] = useState("");
   const [notice, setNotice] = useState("");
   const [movement, setMovement] = useState("push-up");
+  const [movementQuery, setMovementQuery] = useState("");
   const [year, index] = [month.getFullYear(), month.getMonth()];
   const date = (day) => localDay(new Date(year, index, day));
   const days = Array.from({ length: new Date(year, index + 1, 0).getDate() }, (_, i) => date(i + 1));
@@ -28,16 +30,21 @@ export default function Tracker({ page, data, update, today, start }) {
     setNotice(key === "scheduled" ? "Workout scheduled." : "");
     form.reset();
   }
+  const movementResults = page === "Progress" ? filterExercises(Object.values(catalog), { query: movementQuery })
+    .sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const logMovement = movementResults.some(({ id }) => id === movement) ? movement : movementResults[0]?.id ?? "";
+
   function logWorkout(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const { day, movement, amount, weight, sets, notes } = Object.fromEntries(new FormData(form));
+    if (!catalog[movement]) return;
     const entry = {
-      id: makeId(), name: catalog[movement].name, day,
+      id: makeId(), name: catalog[movement].name, day, gym: gym.id,
       created: day === today ? Date.now() : new Date(day + "T00:00:00").getTime(),
       duration: 0, notes: notes.trim(),
       sets: Array.from({ length: Number(sets) }, () => ({
-        id: makeId(), exercise: movement, weight: Number(weight), amount: Number(amount),
+        id: makeId(), exercise: movement, unit: exerciseUnit(movement, catalog), weight: Number(weight), amount: Number(amount),
       })),
     };
     if (!update({ history: [entry, ...data.history].sort((a, b) => b.created - a.created) })) return;
@@ -71,11 +78,11 @@ export default function Tracker({ page, data, update, today, start }) {
         setMonth(new Date(next + "T12:00:00"));
         setNotice("");
       }} /></label>
-      <form className="stack" onSubmit={(e) => add(e, "scheduled", { day: selected })}><label>Plan a workout<select name="routine" required>{routines.map((routine) => <option value={routine.id} key={routine.id}>{routine.name}</option>)}</select></label><button>Schedule routine</button></form>
+      <form className="stack" onSubmit={(e) => add(e, "scheduled", { day: selected })}><label>Plan a workout<select name="routine" required>{routines.map((routine) => <option value={routine.id} key={routine.id}>{routine.name}{routine.id.startsWith("starter-") ? " (preset)" : ""}</option>)}</select></label><button>Schedule routine</button></form>
       <p role="status">{notice}</p>
       {data.scheduled.filter((item) => item.day === selected).map((item) => {
-        const routine = routines.find((entry) => entry.id === item.routine);
-        return <div className="planner-row" key={item.id}>{routine?.name ?? "Removed routine"}<div className="actions">{routine && <button onClick={() => start(routine, item.id)}>Start workout</button>}<button className="secondary" onClick={() => remove("scheduled", item.id)}>Remove</button></div></div>;
+        const routine = item.routineSnapshot ?? routines.find((entry) => entry.id === item.routine);
+        return <div className="planner-row" key={item.id}><div>{routine?.name ?? "Removed routine"}{item.planName && <p><small>{item.planName}</small></p>}</div><div className="actions">{routine && <button onClick={() => start(routine, item.id)}>Start workout</button>}<button className="secondary" onClick={() => remove("scheduled", item.id)}>Remove</button></div></div>;
       })}
       {data.history.filter((item) => item.day === selected).map((item) => <p key={item.id}>✓ {item.name}</p>)}
     </section></div>
@@ -93,8 +100,8 @@ export default function Tracker({ page, data, update, today, start }) {
   const points = data.history.toReversed().flatMap((entry) => {
     const sets = entry.sets.filter((item) => item.exercise === current);
     if (!sets.length) return [];
-    const weighted = exerciseUnit(current) === "Reps" && data.history.some((workout) => workout.sets.some((set) => set.exercise === current && set.weight > 0));
-    return [{ id: entry.id, day: entry.day, amount: Math.max(...sets.map((set) => weighted ? set.weight : set.amount)), unit: weighted ? "lb" : exerciseUnit(current).toLowerCase() }];
+    const weighted = exerciseUnit(current, catalog) === "Reps" && data.history.some((workout) => workout.sets.some((set) => set.exercise === current && set.weight > 0));
+    return [{ id: entry.id, day: entry.day, amount: Math.max(...sets.map((set) => weighted ? set.weight : set.amount)), unit: weighted ? "lb" : exerciseUnit(current, catalog).toLowerCase() }];
   });
   const recent = Array.from({ length: 7 }, (_, i) => {
     const day = new Date(today + "T12:00:00");
@@ -125,22 +132,25 @@ export default function Tracker({ page, data, update, today, start }) {
         <h3>Last 7 days</h3>
         {recent.map(([day, count]) => <div className="chart-row" key={day}><span>{dateLabel(day)}</span><meter min={0} max={Math.max(1, ...recent.map(([, value]) => value))} value={count} aria-label={dateLabel(day)} /><strong>{count}</strong></div>)}
       </section>
-      <HeatMap history={data.history} />
+      <HeatMap catalog={catalog} history={data.history} />
     </div>
     <form className="panel" onSubmit={logWorkout}><h2>Log completed sets</h2>
       <div className="planner-fields">
         <label>Date<input type="date" name="day" defaultValue={today} max={today} required /></label>
-        <label>Exercise<select name="movement" value={movement} onChange={(event) => setMovement(event.target.value)}>
-          {Object.values(catalog).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+        <label>Find an exercise<input type="search" value={movementQuery} placeholder="Exercise, muscle, or equipment"
+          onChange={(event) => setMovementQuery(event.target.value)} /></label>
+        <label>Exercise<select name="movement" value={logMovement} onChange={(event) => setMovement(event.target.value)} required disabled={!logMovement}>
+          {logMovement ? movementResults.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)
+            : <option value="">No matching exercises</option>}
         </select></label>
         <label>Sets<input type="number" name="sets" min="1" max="30" defaultValue="1" required /></label>
         <label>Weight (lb)<input type="number" name="weight" min="0" max="9999" step="any" defaultValue="0" required /></label>
-        <label>{exerciseUnit(movement)} per set<input type="number" name="amount" min="1" max="9999" required /></label>
+        <label>{exerciseUnit(logMovement, catalog)} per set<input type="number" name="amount" min="1" max="9999" required /></label>
       </div>
       <label>Notes<textarea name="notes" maxLength={1000} /></label>
-      <div className="actions"><button>Save workout</button><span role="status">{notice}</span></div>
+      <div className="actions"><button disabled={!logMovement}>Save workout</button><span role="status">{notice}</span></div>
     </form>
-    <section className="panel"><h2>Goals</h2><form className="actions" onSubmit={(e) => add(e, "goals", { done: false })}>
+    <section className="panel"><h2>Goals</h2><p>{data.goals.filter((item) => item.done).length} of {data.goals.length} complete</p><form className="actions" onSubmit={(e) => add(e, "goals", { done: false })}>
       <input name="name" placeholder="Training goal" aria-label="Training goal" maxLength={120} required /><input type="date" name="deadline" aria-label="Target date" /><button>Add goal</button>
     </form>
       {data.goals.map((item) => <div className="planner-row" key={item.id}>
@@ -151,7 +161,7 @@ export default function Tracker({ page, data, update, today, start }) {
     <section className="panel"><h2>Workout history</h2>{!data.history.length && <p>No workouts logged yet.</p>}
       {data.history.map((entry) => <details key={entry.id}><summary>{entry.name} · {dateLabel(entry.day)} · {volume(entry.sets).toLocaleString()} lb volume</summary>
         {entry.duration > 0 && <p>{data.gyms.find((gym) => gym.id === entry.gym)?.name} · {Math.floor(entry.duration / 60)} min</p>}
-        {entry.sets.map((set) => <p key={set.id}>{catalog[set.exercise]?.name}: {set.weight} lb × {set.amount} {exerciseUnit(set.exercise).toLowerCase()}</p>)}
+        {entry.sets.map((set) => <p key={set.id}>{catalog[set.exercise]?.name}: {set.weight} lb × {set.amount} {exerciseUnit(set.exercise, catalog).toLowerCase()}</p>)}
         {entry.notes && <p>{entry.notes}</p>}
       </details>)}
     </section>
@@ -164,7 +174,7 @@ const regions = {
   Legs: "M49 82H59L57 133H45ZM61 82H71L75 133H63Z", Back: "M150 36H176L181 52L172 79H154L145 52Z",
 };
 
-function HeatMap({ history }) {
+function HeatMap({ history, catalog }) {
   const [now] = useState(Date.now);
   const status = Object.fromEntries(Object.keys(regions).map((group) => {
     const last = history.find((item) => item.sets.some(({ exercise }) => {

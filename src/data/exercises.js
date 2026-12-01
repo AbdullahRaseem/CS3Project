@@ -156,18 +156,55 @@ export const exercises = [
     prescription: "10–25 minutes at a steady, conversational effort",
     variations: [{ name: "Recumbent cycling", note: "Use a supported seat and pedals positioned in front of you." }],
   }),
+  exercise("split-squat", "Bodyweight Split Squat", "Legs", ["Abs"], ["Bodyweight"], "Beginner", {
+    aliases: ["stationary lunge", "quads", "glutes", "unilateral strength"],
+    description: "A staggered-stance exercise that trains the front leg while challenging balance.",
+    steps: ["Stand with one foot forward and the back heel raised.", "Bend both knees to lower straight down.", "Push through the front foot to stand, then repeat on the other side."],
+    form: "Keep the front foot flat and let the front knee track over your toes.",
+    safety: "Hold a stable support if you need help balancing.",
+    prescription: "2–3 sets of 6–12 reps per side",
+    variations: [{ name: "Dumbbell split squat", note: "Hold light dumbbells at your sides once you can control the bodyweight version." }, { name: "Goblet Squat", id: "goblet-squat" }],
+  }),
+  exercise("walking", "Brisk Walking", "Cardio", ["Legs"], ["Bodyweight"], "Beginner", {
+    aliases: ["walk", "aerobic", "low impact", "endurance"],
+    description: "Steady cardio you can do on a suitable path or track.",
+    steps: ["Start at an easy pace.", "Pick up the pace while keeping your stride comfortable.", "Ease back to a slower walk at the end."],
+    form: "Look ahead, let your arms swing naturally, and avoid reaching far forward with each step.",
+    safety: "Choose an even route with room to move.",
+    prescription: "Track minutes at a pace that lets you talk",
+    variations: [{ name: "Incline walking", note: "Use a gentle hill or a suitable treadmill incline." }, { name: "Stationary Cycling", id: "bike" }],
+  }),
+  exercise("wall-slide", "Wall Slide", "Mobility", ["Shoulders", "Back"], ["Bodyweight"], "Beginner", {
+    aliases: ["warmup", "warm up", "shoulder mobility"],
+    description: "A controlled shoulder movement that can fit into an upper-body warm-up.",
+    steps: ["Stand with your upper back near a wall.", "Raise your arms slowly as far as you can comfortably control.", "Lower your arms and repeat."],
+    form: "Avoid arching your lower back to gain extra range.",
+    safety: "Keep the movement within a comfortable range without forcing your arms against the wall.",
+    prescription: "1–2 sets of 6–10 smooth reps",
+    variations: [{ name: "Face-the-wall slide", note: "Face the wall and slide your forearms upward with light contact." }],
+  }),
 ];
+
+export const machineEquipmentFilter = "All machines and cables";
+const machineEquipment = /machine|ergometer|hack squat|leg press|leg curl|leg extension|pec deck|rower|bike|elliptical|treadmill|stair climber|ski erg/i;
 
 export function filterExercises(catalog, { query = "", muscle = "", equipment = "", difficulty = "" } = {}) {
   const tokens = normalize(query).split(" ").filter(Boolean);
 
   return catalog.filter((item) => {
     if (muscle && item.muscle !== muscle) return false;
-    if (equipment && !item.equipment.includes(equipment)) return false;
+    if (equipment === machineEquipmentFilter) {
+      if (!item.machine && !item.equipment.some((kit) => machineEquipment.test(kit))) return false;
+    } else if (equipment && !item.equipment.includes(equipment)) {
+      return false;
+    }
     if (difficulty && item.difficulty !== difficulty) return false;
+
+    if (!tokens.length) return true;
 
     const searchable = normalize([
       item.name, item.muscle, ...item.secondary, ...item.equipment,
+      ["Cardio", "Mobility"].includes(item.muscle) ? "" : "strength resistance training",
       ...item.aliases, ...item.variations.map((variation) => variation.name),
     ].join(" "));
 

@@ -115,21 +115,47 @@
 
 .planner.tracking-pages[hidden] { display: none; }
 
-.set-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto auto;
-  align-items: end;
-  gap: 0.75rem;
-  margin: 0.65rem 0;
-  padding: 0.65rem 0;
-  border-top: 1px solid var(--gym-divider);
-}
-
-.set-row strong, .set-row .check { align-self: center; }
 
 @media (max-width: 600px) {
-  .set-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .set-row strong { grid-column: 1 / -1; }
   .gym-bottom-nav { justify-content: safe center; overflow-x: auto; }
   .gym-bottom-nav button { flex: 1 0 52px; }
 }
+
+.community-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  object-fit: contain;
+  border-radius: var(--gym-control-radius);
+}
+
+@media (max-width: 600px) {
+  .planner-stats article button { padding-inline: 0.45rem; }
+}
+
+.workouts-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.workout-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 0.85rem;
+}
+
+.workout-library-card {
+  padding: 1rem;
+  border: 1px solid var(--gym-divider);
+  border-radius: var(--gym-card-radius);
+  background: var(--gym-canvas);
+}
+
+.workout-library-card h3 { margin-top: 0; }
+.workout-library-card ul { padding-inline-start: 1.3rem; }
+.workout-targets { margin-top: 1rem; }
+.training-plan-sessions { padding-inline-start: 1.35rem; }
+.training-plan-sessions li + li { margin-top: 0.65rem; }
+.training-plan-sessions .planner-row { margin-inline-start: 0.25rem; }

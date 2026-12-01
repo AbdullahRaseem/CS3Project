@@ -4,10 +4,11 @@ import { localDay, makeId } from "../data/planner";
 
 const labels = { calories: "Calories", protein: "Protein (g)", carbs: "Carbs (g)", fat: "Fat (g)" };
 
-export default function Nutrition({ data, update, today }) {
+export default function Nutrition({ data, update, today, gym, share }) {
   const [day, setDay] = useState(today);
   const [query, setQuery] = useState("");
   const [ingredients, setIngredients] = useState([]);
+  const [shareStatus, setShareStatus] = useState("");
   const [goalStatus, setGoalStatus] = useState("");
   const foods = [...data.foods, ...starterFoods];
   const matching = foods.filter((food) => (food.brand + " " + food.name).toLowerCase().includes(query.trim().toLowerCase()));
@@ -88,7 +89,7 @@ export default function Nutrition({ data, update, today }) {
         <button>Save food</button>
       </form>
     </div>
-    <section className="panel"><h2>Recipes</h2><p>Add ingredients from the food database, then save the recipe here.</p>
+    <section className="panel"><h2>Recipes</h2><p role="status">{shareStatus}</p><p>Add ingredients from the food database, then save the recipe here.</p>
       <form className="stack" onSubmit={saveRecipe}>
         {ingredients.map((item) => <div className="planner-row" key={item.id}>{item.servings} × {item.name}<button type="button" className="secondary" onClick={() => setIngredients(ingredients.filter((entry) => entry.id !== item.id))}>Remove</button></div>)}
         {ingredients.length > 0 && <><label>Recipe name<input name="name" required maxLength={100} /></label><label>Directions<textarea name="directions" maxLength={1500} /></label><button>Save recipe</button></>}
@@ -101,6 +102,8 @@ export default function Nutrition({ data, update, today }) {
           {item.directions && <p>{item.directions}</p>}
           <div className="actions">
             <button onClick={() => update({ meals: [{ ...macros, name: item.name, day, servings: 1, serving: "full recipe", id: makeId() }, ...data.meals] })}>Log recipe</button>
+            {gym.visibility === "Public" && <button className="secondary" onClick={() => share("recipe", item)
+              .then(() => setShareStatus("Recipe shared to the gym feed.")).catch((error) => setShareStatus(error.message))}>Share to {gym.name}</button>}
             <button className="secondary" onClick={() => update({ recipes: data.recipes.filter((recipe) => recipe.id !== item.id) })}>Remove</button>
           </div>
         </article>;

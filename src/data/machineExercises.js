@@ -1,0 +1,113 @@
+const stations = [
+  {
+    id: "pendulum-squat", name: "Pendulum Squat", equipment: "Pendulum squat machine", muscle: "Legs",
+    secondary: ["Quads", "Glutes"], aliases: ["lever squat"], related: "repdb-hack-squat",
+    steps: ["Set the footplate and safety stop, then sit into the shoulder pads with your whole foot on the platform.",
+      "Release the stops and bend your hips and knees as the lever swings down.",
+      "Press through your feet to stand, then re-engage the stops before stepping off."],
+  },
+  {
+    id: "belt-squat", name: "Machine Belt Squat", equipment: "Belt squat machine", muscle: "Legs",
+    secondary: ["Quads", "Glutes"], aliases: ["pit shark", "lever belt squat"], related: "repdb-hack-squat",
+    steps: ["Fit the belt snugly around your hips and connect it using the machine's attachment.",
+      "Stand on the platform and release the lever, using the handles for balance.",
+      "Bend your knees and hips, then stand. Re-rack the lever before unclipping."],
+  },
+  {
+    id: "v-squat", name: "V-Squat", equipment: "V-squat machine", muscle: "Legs",
+    secondary: ["Glutes", "Quads"], aliases: ["power squat", "leverage squat"], related: "repdb-hack-squat",
+    steps: ["Stand on the platform with your shoulders under the pads and grasp the handles.",
+      "Release the stop and lower by bending your hips and knees. Keep your feet flat.",
+      "Stand through both feet and re-rack the lever before stepping off."],
+  },
+  {
+    id: "vertical-leg-press", name: "Vertical Leg Press", equipment: "Vertical leg press", muscle: "Legs",
+    secondary: ["Quads", "Glutes"], aliases: ["lying vertical leg press"], related: "repdb-leg-press",
+    steps: ["Set the safety catches, lie on the backrest, and place both feet on the overhead platform.",
+      "Press up and release the catches. Lower slowly while your hips stay on the pad.",
+      "Press the platform up and engage the catches before removing your feet."],
+  },
+  {
+    id: "kneeling-leg-curl", name: "Kneeling Single-Leg Curl", equipment: "Kneeling leg curl machine", muscle: "Legs",
+    secondary: ["Hamstrings"], aliases: ["kneeling hamstring curl"], related: "repdb-leg-curl",
+    steps: ["Adjust the roller to sit above the heel and align your working knee with the machine pivot.",
+      "Brace against the support and bend one knee to bring your heel toward your glutes.",
+      "Lower slowly, then repeat on the other side."],
+  },
+  {
+    id: "glute-kickback", name: "Machine Glute Kickback", equipment: "Glute kickback machine", muscle: "Legs",
+    secondary: ["Glutes", "Hamstrings"], aliases: ["glute isolator", "donkey kick machine"], related: "repdb-cable-kickback",
+    steps: ["Adjust the support and put one foot against the lever or footpad as marked on the station.",
+      "Brace your trunk and press the leg backward from your hip while keeping your pelvis square.",
+      "Return slowly and switch legs after the set."],
+  },
+  {
+    id: "iso-lateral-chest-press", name: "Iso-Lateral Chest Press", equipment: "Plate-loaded chest press machine", muscle: "Chest",
+    secondary: ["Triceps", "Front deltoids"], aliases: ["independent arm chest press"], related: "repdb-chest-press-machine",
+    steps: ["Set the seat so the handles start near mid-chest and sit with your feet planted.",
+      "Press both handles forward without letting one arm get ahead of the other.",
+      "Lower to a comfortable range and keep your back against the pad."],
+  },
+  {
+    id: "iso-lateral-low-row", name: "Iso-Lateral Low Row", equipment: "Plate-loaded row", muscle: "Back",
+    secondary: ["Lats", "Biceps"], aliases: ["plate loaded low row", "independent lever row"], related: "repdb-chest-supported-machine-row",
+    steps: ["Set the seat and chest support so you can reach the low handles without rounding forward.",
+      "Pull your elbows toward your hips while keeping your chest against the pad.",
+      "Allow the handles to move forward slowly while maintaining contact with the support."],
+  },
+  {
+    id: "plate-loaded-pullover", name: "Plate-Loaded Pullover", equipment: "Pullover machine", muscle: "Back",
+    secondary: ["Lats", "Triceps"], aliases: ["machine lat pullover", "nautilus pullover"], related: "repdb-db-pullover",
+    steps: ["Adjust the seat and use the foot lever if provided to bring the elbow pads within reach.",
+      "Place your elbows on the pads and drive them down in an arc, keeping your torso against the seat.",
+      "Return to a comfortable stretch under control."],
+  },
+  {
+    id: "rotary-torso", name: "Rotary Torso Machine", equipment: "Rotary torso machine", muscle: "Abs",
+    secondary: ["Obliques"], aliases: ["seated rotation", "torso twist machine"], related: "repdb-cable-pallof-press",
+    steps: ["Adjust the seat, pads, and start angle so you can move comfortably.",
+      "Rotate the moving part in a short, controlled arc while keeping your posture tall.",
+      "Return slowly and perform the same movement to the other side."],
+  },
+  {
+    id: "reverse-pec-deck-single", name: "Single-Arm Reverse Pec Deck", equipment: "Pec deck", muscle: "Shoulders",
+    secondary: ["Rear deltoids", "Upper back"], aliases: ["unilateral rear delt machine fly"], related: "repdb-machine-reverse-fly",
+    steps: ["Set the handles for reverse flyes and sit facing the chest pad.",
+      "Use one arm to sweep the handle out and back with a soft elbow.",
+      "Return without rotating your trunk, then switch arms."],
+  },
+  {
+    id: "single-leg-seated-calf", name: "Single-Leg Seated Calf Raise", equipment: "Seated calf raise machine", muscle: "Legs",
+    secondary: ["Calves"], aliases: ["unilateral plate loaded calf raise"], related: "repdb-seated-calf-raise",
+    steps: ["Set the thigh pad and position the ball of one foot on the platform.",
+      "Lift your heel, release the catch, and lower the heel under control.",
+      "Raise the heel again, re-rack the lever, and switch sides."],
+  },
+  {
+    id: "iso-lateral-leg-extension", name: "Iso-Lateral Leg Extension", equipment: "Independent leg extension machine", muscle: "Legs",
+    secondary: ["Quads"], aliases: ["plate loaded leg extension"], related: "repdb-leg-extension",
+    steps: ["Align your knees with the pivots and place both shins behind their pads.",
+      "Extend both knees together while keeping your hips and back supported.",
+      "Lower both levers smoothly to the start."],
+  },
+  {
+    id: "standing-hip-abduction", name: "Standing Machine Hip Abduction", equipment: "Multi-hip machine", muscle: "Legs",
+    secondary: ["Glute medius"], aliases: ["standing glute abductor"], related: "repdb-hip-abduction",
+    steps: ["Set the pad at the outside of the working thigh and grasp the handles.",
+      "Stand tall and move the working leg out sideways as far as you can without leaning.",
+      "Return the leg slowly and switch sides."],
+  },
+  {
+    id: "standing-hip-adduction", name: "Standing Machine Hip Adduction", equipment: "Multi-hip machine", muscle: "Legs",
+    secondary: ["Adductors"], aliases: ["standing inner thigh machine"], related: "repdb-hip-adduction",
+    steps: ["Set the pad on the inside of the working thigh and use the handles for balance.",
+      "Draw the leg toward your midline while keeping your pelvis steady.",
+      "Control the leg back out, then switch sides."],
+  },
+
+];
+
+export default stations.map(({ id, equipment, related, ...station }) => ({
+  ...station, id: "gymfit-machine-" + id, equipment: [equipment], difficulty: "Intermediate",
+  unit: "Reps", machine: true, related,
+}));

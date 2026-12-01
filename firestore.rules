@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function publicGym(id) {
+      return id == 'lakeway' || exists(/databases/$(database)/documents/gymDirectory/$(id));
+    }
+
+    function validGymLocation(location) {
+      return location is map && location.keys().hasOnly(['lat', 'lng'])
+        && location.lat is number && location.lat >= -85 && location.lat <= 85
+        && location.lng is number && location.lng >= -180 && location.lng <= 180;
+    }
+
+    function validPost(kind, item) {
+      return (kind == 'post' && item.text is string && item.text.size() <= 1200
+          && item.media is string && item.media.size() <= 500
+          && item.community is string && item.community.size() <= 200)
+        || (kind == 'community' && item.name is string && item.name.size() <= 80
+          && item.description is string && item.description.size() <= 500)
+        || (kind == 'score' && item.workouts is int && item.workouts > 0
+          && item.volume is number && item.volume >= 0)
+        || (kind == 'routine' && item.name is string && item.name.size() <= 80
+          && item.sets is int && item.sets >= 1 && item.sets <= 10
+          && item.reps is int && item.reps >= 1 && item.reps <= 180
+          && item.rest is int && item.rest >= 0 && item.rest <= 600
+          && item.exercises is list && item.exercises.size() > 0 && item.exercises.size() <= 30)
+        || (kind == 'recipe' && item.name is string && item.name.size() <= 100
+          && item.directions is string && item.directions.size() <= 1500
+          && item.ingredients is list && item.ingredients.size() > 0 && item.ingredients.size() <= 50);
+    }
+
+    match /users/{uid} {
+      allow read, create, update: if isUser(uid);
+      match /plannerRecords/{recordId} {
+        allow read: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && request.resource.data.keys().hasOnly(['section', 'item', 'order', 'op'])
+          && request.resource.data.section in ['gyms', 'favoriteGyms', 'routines', 'routineFolders',
+            'customExercises', 'trainingPlans', 'history', 'goals', 'tasks', 'meals', 'recipes',
+            'scheduled', 'foods', 'preferences', 'selectedGym']
+          && request.resource.data.order is number
+          && request.resource.data.op is string && request.resource.data.op.size() <= 80
+          && (request.resource.data.item == null || request.resource.data.item is map)
+          && (!(request.resource.data.section in ['gyms', 'favoriteGyms'])
+            || request.resource.data.item == null
+            || request.resource.data.item.get('visibility', '') != 'Private'
+            || !('location' in request.resource.data.item));
+      }
+      match /following/{target} { allow read, write: if isUser(uid); }
+    }
+    match /gymDirectory/{id} {
+      allow read: if signedIn();
+      allow create: if id != 'lakeway' && id != 'home' && isUser(request.resource.data.owner)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 500
+        && (id.matches('^osm-(node|way|relation)-[0-9]+$')
+          ? request.resource.data.keys().hasOnly(['owner', 'name', 'description', 'location', 'address', 'source'])
+            && request.resource.data.source == 'osm'
+            && request.resource.data.address is string && request.resource.data.address.size() <= 200
+            && validGymLocation(request.resource.data.location)
+          : request.resource.data.keys().hasOnly(['owner', 'name', 'description', 'location'])
+            && (!('location' in request.resource.data) || validGymLocation(request.resource.data.location)));
+      allow update: if id != 'lakeway' && id != 'home' && !id.matches('^osm-.*$') && isUser(resource.data.owner)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['location'])
+        && validGymLocation(request.resource.data.location);
+    }
+    match /gymPosts/{id} {
+      allow read: if signedIn();
+      function validGymPost() {
+        return signedIn() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.gymId is string && publicGym(request.resource.data.gymId)
+        && request.resource.data.kind in ['routine', 'recipe', 'post', 'score', 'community']
+        && request.resource.data.author is string && request.resource.data.author.size() <= 200
+        && request.resource.data.created is int && request.resource.data.item is map
+        && validPost(request.resource.data.kind, request.resource.data.item)
+        && request.resource.data.keys().hasOnly(['kind', 'gymId', 'owner', 'author', 'created', 'item']);
+      }
+      allow create: if validGymPost();
+      allow update: if validGymPost() && isUser(resource.data.owner)
+        && resource.data.kind == 'score' && request.resource.data.kind == 'score'
+        && resource.data.gymId == request.resource.data.gymId;
+      allow delete: if isUser(resource.data.owner);
+    }
+    match /gymFollows/{id} {
+      allow read: if signedIn() && (resource.data.target == request.auth.uid || resource.data.owner == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.target is string && id == request.auth.uid + '_' + request.resource.data.target
+        && request.resource.data.keys().hasOnly(['owner', 'target']);
+      allow delete: if isUser(resource.data.owner);
+    }
+    match /gymMessages/{id} {
+      allow read: if signedIn() && (resource.data.sender == request.auth.uid || resource.data.recipient == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.sender == request.auth.uid
+        && request.resource.data.recipient is string && request.resource.data.recipient != request.auth.uid
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1200
+        && request.resource.data.senderName is string && request.resource.data.senderName.size() <= 200
+        && request.resource.data.recipientName is string && request.resource.data.recipientName.size() <= 200
+        && request.resource.data.created is int
+        && request.resource.data.keys().hasOnly(['sender', 'recipient', 'senderName', 'recipientName', 'text', 'created']);
+    }
+  }
+}

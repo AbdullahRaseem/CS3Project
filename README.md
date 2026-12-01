@@ -1,22 +1,31 @@
-# Workout Planner
+# GymFit Planner
 
-## Firebase / Firestore setup
+GymFit is a Vite and React workout planner. It uses Firebase Authentication for sign-in and Cloud Firestore for account data and the shared gym directory.
 
-This project uses Firebase Firestore to store app data.
+## Run locally
 
-1. Create a project in the [Firebase Console](https://console.firebase.google.com/).
-2. Add a Web app to the project and copy its Firebase configuration values.
-3. In the Firebase Console, create a Firestore database.
-4. Copy `.env.example` to `.env` and replace the example values with the values from your Firebase Web app configuration. Keep `.env` local; it is ignored by Git.
-5. Restart the Vite development server after changing `.env`.
+1. Use the existing Firebase project or create one in the [Firebase Console](https://console.firebase.google.com/). Enable Email/Password sign-in and create a Firestore database.
+2. From the Firebase web app configuration, set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, and `VITE_FIREBASE_APP_ID` in a local `.env` file.
+3. Run `npm ci` and `npm run dev`. Restart Vite after changing `.env`.
 
-The initialized Firestore database is exported as `db` from `src/firebase.js`. Import it in the code that reads or writes data, for example:
+## Workouts and exercise guides
 
-```js
-import { collection, addDoc } from "firebase/firestore";
-import { db } from "./firebase";
+The 50-preset workout library supplies the sessions used by the multi-session generator. It picks labeled presets in split order, filters by confirmed gym equipment and the selected experience level, and prefers different routines when available. The single-workout generator builds a routine from GymFit's original exercises using muscle, goal, equipment, experience, and session duration. In both cases you can edit the result before saving. The exercise picker can add entries from the expanded catalog to any routine or active workout.
 
-await addDoc(collection(db, "workouts"), { name: "Upper body" });
-```
+Tap an exercise name in the logger to view its form positions and instructions. The stopwatch has start, pause, resume, and reset controls. The workout elapsed timer and automatic or manual rest countdown run independently. Completed sessions appear in Progress.
 
-Configure Firestore Security Rules in the Firebase Console before storing real user data. Firebase web configuration values identify the project; they are not a substitute for database security rules.
+[Exercise data by RepDB (repdb.co)](https://repdb.co/), used in-app under the [RepDB data license](https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md). The expanded catalog is based on a pinned RepDB revision. Illustrations load over HTTPS, and text instructions remain available if an image fails. Additional movements and form photos come from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) under the [Unlicense](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md). GymFit also includes machine-specific guides with written steps and links to related illustrated exercises. Custom exercises can include your own form notes.
+
+## Data and privacy
+
+GymFit saves routines, plans, exercise definitions, completed workouts, calendar entries, tasks, goals, nutrition logs, recipes, saved food labels, gym settings, and favorites under `users/{uid}/plannerRecords`. Profile and account setup continue to use Firebase Auth and the existing user profile document. The app caches changes and retries them after a connection returns. Its first successful sync imports local records that have no corresponding cloud record. Check **Profile** for sync status. Private gym coordinates stay on the device where they were entered.
+
+Shared gym locations, communities, routine and recipe posts, leaderboards, followers, and direct messages use separate Firestore collections with their own access rules. Only post public gym locations in the shared directory. The map uses online OpenStreetMap tiles. Worldwide discovery lets users search by place or gym name through [Photon](https://github.com/komoot/photon), or search the visible map at city scale. Results depend on OpenStreetMap coverage and provider availability. For higher traffic, point `VITE_GYM_PHOTON_URL` to your own Photon endpoint. You can set `VITE_GYM_OVERPASS_URL` to use an Overpass interpreter for area searches with Photon as fallback. Configure `VITE_GYM_TILE_URL` with `VITE_GYM_TILE_ATTRIBUTION` when changing tile providers.
+
+## Publish
+
+1. Confirm the existing production Firebase project and its Authentication sign-in settings. Build with its web configuration in `.env`.
+2. Review and merge `firestore.rules` with any rules already deployed to that project. In particular, remove any overlapping permissive rule that would grant other accounts access to private records or messages. Check the merged rules with two test accounts or the Local Emulator Suite. See the [Firestore rules guide](https://firebase.google.com/docs/firestore/security/get-started).
+3. From the project root, run `npm run lint` and `npm run build`.
+4. As an authorized Firebase project maintainer, publish the reviewed rules in Firebase Console or run `firebase deploy --only firestore:rules --project YOUR_PROJECT_ID`.
+5. Deploy the build with `firebase deploy --only hosting --project YOUR_PROJECT_ID`. The provided `firebase.json` serves the Vite `dist` directory. Test the returned HTTPS URL with a separate account before sharing it. See the [Firebase Hosting setup guide](https://firebase.google.com/docs/hosting/quickstart).

@@ -36,6 +36,7 @@ function App() {
   if (user) {
     return (
       <Home
+        key={user.uid}
         user={user}
         onLogout={handleLogout}
       />

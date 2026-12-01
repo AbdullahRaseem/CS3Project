@@ -1,30 +1,30 @@
-import { exercises } from "./exercises";
+import { exercises } from "./exercises.js";
+import { exerciseCatalog } from "./exerciseCatalog.js";
 
-export const catalog = Object.fromEntries(exercises.map((item) => [item.id, item]));
+export const catalog = Object.fromEntries(exerciseCatalog.map((item) => [item.id, item]));
 export const defaultGyms = [
   { id: "lakeway", name: "Crunch Fitness · Lakeway", description: "Lakeway, Texas. Confirm equipment before generating a plan.", visibility: "Public", equipment: ["Bodyweight"] },
   { id: "home", name: "Home gym", description: "Your private training space.", visibility: "Private", equipment: ["Bodyweight"] },
 ];
-export const starterRoutines = [
-  { id: "starter-full", name: "Full-body foundations", gym: "", exercises: ["push-up", "goblet-squat", "dumbbell-row", "plank"], sets: 3, reps: 10, rest: 60 },
-  { id: "starter-upper", name: "Upper-body strength", gym: "", exercises: ["dumbbell-bench", "pulldown", "overhead-press"], sets: 3, reps: 6, rest: 120 },
-];
+export { workoutPresets as starterRoutines } from "./workoutPresets.js";
 export const initialData = {
-  gyms: defaultGyms, selectedGym: "lakeway", routines: [], history: [], goals: [], tasks: [],
+  gyms: defaultGyms, selectedGym: "lakeway", favoriteGyms: [], routines: [], routineFolders: [], customExercises: [], trainingPlans: [], history: [], goals: [], tasks: [],
   meals: [], recipes: [], scheduled: [], foods: [], preferences: { calories: 2000, experience: "Beginner", goal: "General fitness", duration: 45 },
 };
 export const makeId = () => crypto.randomUUID();
+export const newRoutine = () => ({ id: makeId(), name: "", exercises: [], sets: 3, reps: 10, rest: 60, gym: "" });
 export function localDay(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
-export function exerciseUnit(id) {
+export function exerciseUnit(id, exercisesById = catalog) {
+  if (exercisesById[id]?.unit) return exercisesById[id].unit;
   if (id === "plank" || id === "farmer-carry") return "Seconds";
-  if (id === "bike") return "Minutes";
+  if (id === "bike" || id === "walking") return "Minutes";
   return "Reps";
 }
 
-export const volume = (sets) => sets.reduce((total, set) => total + (exerciseUnit(set.exercise) === "Reps" ? set.weight * set.amount : 0), 0);
+export const volume = (sets) => sets.reduce((total, set) => total + ((set.unit ?? exerciseUnit(set.exercise)) === "Reps" ? set.weight * set.amount : 0), 0);
 export const dateLabel = (day) => new Date(day + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 
@@ -39,7 +39,7 @@ export function generateRoutine(gym, { muscle, goal, experience, duration, exclu
   };
   const prescription = templates[goal];
   const eligible = exercises.filter((item) =>
-    item.muscle !== "Cardio" &&
+    !["Cardio", "Mobility"].includes(item.muscle) &&
     (muscle === "Full Body" || item.muscle === muscle) &&
     ["Beginner", "Intermediate", "Advanced"].indexOf(item.difficulty) <= level &&
     item.equipment.every((equipment) => available.has(equipment))

@@ -1,21 +1,118 @@
-import { useEffect, useState } from "react";
-import { catalog, clock, exerciseUnit, generateRoutine, equipmentOptions, localDay, makeId, muscleGroups, starterRoutines } from "../data/planner";
+import { useState } from "react";
+import { exerciseUnit, generateRoutine, equipmentOptions, makeId, muscleGroups, newRoutine, starterRoutines } from "../data/planner";
 
-const newRoutine = () => ({ id: makeId(), name: "", exercises: [], sets: 3, reps: 10, rest: 60, gym: "" });
+import { exerciseTarget, planSession, workoutMetadata } from "../data/workoutPlans";
+import ExercisePicker from "./ExercisePicker";
+import RoutineShelf from "./RoutineShelf";
+import WorkoutLogger from "./WorkoutLogger";
+import TrainingPlans from "./TrainingPlans";
+import WorkoutLibrary from "./WorkoutLibrary";
+import "./WorkoutFlow.css";
 
-export default function Training({ data, update, gym, session, start, finish, cancel, focus }) {
+const views = [["builder", "My workouts"], ["library", "Workout library"], ["plans", "Training plans"]];
+
+export default function Training({ data, update, gym, session, start, finish, cancel, focus, share, catalog, openCalendar, minimize }) {
+  const [selection, setSelection] = useState({ page: "builder", revision: focus?.revision });
+  const view = selection.revision === focus?.revision ? selection.page : "builder";
+  const [planDraft, setPlanDraft] = useState(null);
+  const [exercisePicker, setExercisePicker] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
   const [draft, setDraft] = useState(null);
   const [message, setMessage] = useState("");
   const [excluded, setExcluded] = useState({});
   const excludedHere = excluded[gym.id] ?? [];
-  const routines = [...data.routines, ...starterRoutines];
-  if (session) return <Logger key={session.started} session={session} history={data.history} finish={finish} cancel={cancel} />;
+  const showGenerator = generatorOpen || (focus?.revision != null && focus.revision !== selection.revision);
+  if (session) return <WorkoutLogger key={session.started} session={session} history={data.history} catalog={catalog}
+    onCreate={createExercise} finish={finish} cancel={cancel} minimize={minimize} />;
+
+  function createExercise(item) {
+    return update({ customExercises: [...data.customExercises, item] });
+  }
+
+  function openGenerator() {
+    setGeneratorOpen(true);
+    requestAnimationFrame(() => document.getElementById("routine-generator")?.scrollIntoView({ block: "start" }));
+  }
+
+  function quickWorkout(mode) {
+    const home = data.gyms.find((item) => item.id === "home");
+    const templateIds = {
+      Home: "starter-mat-foundations",
+      Travel: "starter-upright-warmup",
+      Bodyweight: "starter-no-gear-circuit",
+      Dumbbells: "starter-compact-strength",
+      Cardio: gym.equipment.includes("Stationary bike") ? "starter-bike-break" : "starter-walking-break",
+    };
+    if (mode === "Gym") {
+      const built = generateRoutine(gym, {
+        ...data.preferences, muscle: "Full Body", excluded: excludedHere,
+      });
+      if (built) {
+        edit(built);
+        setMessage("Review your gym routine before saving.");
+      } else {
+        setMessage("No workout matches your confirmed equipment. Update your inventory or choose another quick routine.");
+      }
+      return;
+    }
+    const template = starterRoutines.find((item) => item.id === templateIds[mode]);
+    const compatible = workoutMetadata(template).equipment.every((item) => gym.equipment.includes(item));
+    const gymId = mode === "Home" && home ? home.id : mode !== "Travel" && compatible ? gym.id : "";
+    edit({ ...fromPreset(template), gym: gymId });
+    setMessage("Review the exercises and equipment, then save your routine.");
+  }
+
+  function addDraftExercise(item) {
+    setDraft({ ...draft, exercises: [...draft.exercises, item.id] });
+    setExercisePicker(false);
+  }
+
+  function show(page) {
+    setSelection({ page, revision: focus?.revision });
+    setMessage("");
+    window.scrollTo(0, 0);
+  }
+
+  function fromPreset(routine) {
+    const needed = workoutMetadata(routine).equipment;
+    return { ...routine, id: makeId(), presetId: routine.id, gym: needed.every((part) => gym.equipment.includes(part)) ? gym.id : "" };
+  }
+
+  function saveCopy(routine) {
+    if (update({ routines: [fromPreset(routine), ...data.routines] })) setMessage(routine.name + " saved to My workouts.");
+  }
+
+  function edit(routine) {
+    setDraft(routine);
+    show("builder");
+    requestAnimationFrame(() => document.getElementById("workout-draft")?.scrollIntoView({ block: "start" }));
+  }
+
+  function addExercises(routine) {
+    const added = routine.exercises.filter((id) => !draft.exercises.includes(id));
+    const targets = { ...draft.targets };
+    for (const id of added) targets[id] = exerciseTarget(routine, id);
+    edit({ ...draft, exercises: [...draft.exercises, ...added], targets });
+    setMessage(added.length ? "Exercises added to your workout draft." : "This draft already has those exercises.");
+  }
+
+  function addToPlan(routine) {
+    const plan = planDraft ?? { id: makeId(), name: "", sessions: [] };
+    if (plan.sessions.length >= 7) {
+      show("plans");
+      setMessage("This plan already has seven sessions.");
+      return;
+    }
+    setPlanDraft({ ...plan, sessions: [...plan.sessions, planSession(routine.id.startsWith("starter-") ? fromPreset(routine) : routine)] });
+    show("plans");
+    setMessage(routine.name + " added to your plan draft.");
+  }
 
   function generate(event) {
     event.preventDefault();
     const form = Object.fromEntries(new FormData(event.currentTarget));
     const routine = generateRoutine(gym, { ...form, duration: Number(form.duration), excluded: excludedHere });
-    setDraft(routine);
+    if (routine) edit(routine);
     setMessage(routine ? "Review and save your generated routine." : "No exercises match. Check your gym inventory and training filters.");
   }
 
@@ -26,14 +123,56 @@ export default function Training({ data, update, gym, session, start, finish, ca
       return;
     }
     const existing = data.routines.some((item) => item.id === draft.id);
-    const routine = { ...draft, name: draft.name.trim() };
+    const targets = Object.fromEntries(Object.entries(draft.targets ?? {}).filter(([id]) => draft.exercises.includes(id)));
+    const folderId = data.routineFolders.some((item) => item.id === draft.folderId) ? draft.folderId : "";
+    const routine = { ...draft, name: draft.name.trim(), folderId, targets };
     if (!update({ routines: existing ? data.routines.map((item) => item.id === routine.id ? routine : item) : [routine, ...data.routines] })) return;
     setDraft(null);
     setMessage("Routine saved.");
   }
 
-  return <main><h1>Workouts</h1><p className="muted">Generate a workout for {gym.name}, build your own, or start from a preset.</p>
-    <section className="panel"><h2>Equipment at {gym.name}</h2>
+  return <main className="workouts-page">
+    <header className="workouts-header"><h1>Workouts</h1>
+      <div className="actions">
+        <button type="button" className="secondary" onClick={openCalendar}>Calendar</button>
+        <button type="button" onClick={() => start({ ...newRoutine(), name: "Quick workout" })}>Start empty</button>
+      </div>
+    </header>
+    <nav className="workouts-nav" aria-label="Workout sections">
+      {views.map(([page, label]) => <button key={page} className={page === view ? "" : "secondary"}
+        aria-current={page === view ? "page" : undefined} onClick={() => show(page)}>{label}</button>)}
+    </nav>
+    <p role="status">{message}</p>
+    <div hidden={view !== "library"}>
+      <WorkoutLibrary gym={gym} start={start} saveCopy={saveCopy} customize={(routine) => edit(fromPreset(routine))}
+        savedPresetIds={new Set(data.routines.map((routine) => routine.presetId))} hasDraft={Boolean(draft)} addExercises={addExercises} addToPlan={addToPlan} />
+    </div>
+    {view === "plans" && <TrainingPlans data={data} update={update} gym={gym} draft={planDraft} setDraft={setPlanDraft} start={start} catalog={catalog} />}
+    <div hidden={view !== "builder"}>
+    <RoutineShelf data={data} update={update} catalog={catalog} gym={gym} start={start} edit={edit}
+      addToPlan={addToPlan} share={share} notify={setMessage} generate={openGenerator}
+      create={(folderId) => edit({ ...newRoutine(), gym: gym.id, folderId })} />
+    <section id="routine-generator" className="panel" hidden={!showGenerator}>
+      <div className="routine-shelf-heading"><h2>Build a routine</h2>
+        <button type="button" className="secondary" onClick={() => {
+          setGeneratorOpen(false);
+          setSelection({ page: "builder", revision: focus?.revision });
+        }}>Hide generator</button>
+      </div>
+      <div className="quick-routines" aria-label="Quick routine options">
+        {[["Home", "At home", "A session with no extra gear"],
+          ["Gym", "At your gym", "Uses your equipment list"],
+          ["Cardio", "Cardio", "Walking or stationary cycling"],
+          ["Travel", "Travel", "Simple moves in a small space"],
+          ["Bodyweight", "Bodyweight", "A no-equipment circuit"],
+          ["Dumbbells", "Dumbbells only", "No bench or machines"]].map(([mode, label, detail]) => (
+          <button type="button" className="secondary" key={mode} onClick={() => quickWorkout(mode)}>
+            <strong>{label}</strong><small>{detail}</small>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="secondary" onClick={() => show("library")}>Browse premade workouts</button>
+    <details className="equipment-inventory"><summary>Equipment at {gym.name}</summary>
       <p>Check the equipment available to you at this gym.</p>
       <div className="checks">{equipmentOptions.map((item) => <label key={item}>
         <input type="checkbox" checked={gym.equipment.includes(item)} onChange={(event) => {
@@ -41,11 +180,11 @@ export default function Training({ data, update, gym, session, start, finish, ca
           update({ gyms: data.gyms.map((entry) => entry.id === gym.id ? { ...entry, equipment } : entry) });
         }} />{item}
       </label>)}</div>
-    </section>
-    <form className="panel" onSubmit={generate}>
-      <h2>Workout generator</h2>
+    </details>
+    <form className="target-routine-form" onSubmit={generate}>
+      <h3>Generate by muscle group</h3>
       <div className="planner-fields">
-        {[["muscle", "Target muscle", ["Full Body", ...muscleGroups.filter((group) => !["Cardio", "Full Body"].includes(group))], focus?.muscle ?? "Full Body"],
+        {[["muscle", "Target muscle", ["Full Body", ...muscleGroups.filter((group) => !["Cardio", "Mobility", "Full Body"].includes(group))], focus?.muscle ?? "Full Body"],
           ["goal", "Goal", ["General fitness", "Strength", "Muscle growth", "Muscular endurance"], data.preferences.goal],
           ["experience", "Experience", ["Beginner", "Intermediate", "Advanced"], data.preferences.experience],
           ["duration", "Time budget (min)", [30, 45, 60, 90], data.preferences.duration]].map(([field, label, options, initial]) =>
@@ -53,104 +192,53 @@ export default function Training({ data, update, gym, session, start, finish, ca
       </div>
       <fieldset><legend>Exclude equipment for this session</legend><div className="checks">{gym.equipment.map((item) =>
         <label key={item}><input type="checkbox" checked={excludedHere.includes(item)} onChange={(e) => setExcluded({ ...excluded, [gym.id]: e.target.checked ? [...excludedHere, item] : excludedHere.filter((entry) => entry !== item) })} />{item}</label>)}</div></fieldset>
-      <button>Generate workout</button> <button type="button" className="secondary" onClick={() => setDraft({ ...newRoutine(), gym: gym.id })}>Build manually</button>
+      <button>Generate workout</button>
     </form>
-    <p role="status">{message}</p>
-    {draft && <form className="panel" onSubmit={save}>
+    </section>
+    {draft && <form id="workout-draft" className="panel" onSubmit={save}>
       <h2>Edit routine</h2>
       {draft.minutes && <p>Generated estimate: {draft.minutes} min (before edits)</p>}
       <div className="planner-fields">
         <label>Routine name<input required maxLength={80} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
+        <label>Folder<select value={draft.folderId ?? ""} onChange={(event) => setDraft({ ...draft, folderId: event.target.value })}>
+          <option value="">No folder</option>{data.routineFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+        </select></label>
         <label>Location<select value={draft.gym} onChange={(e) => setDraft({ ...draft, gym: e.target.value })}><option value="">Any gym</option>{data.gyms.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}</select></label>
         {[["sets", "Sets", 10], ["reps", "Reps / seconds / minutes", 180], ["rest", "Rest (sec)", 600]].map(([field, label, max]) => <label key={field}>{label}
           <input required type="number" min={field === "rest" ? 0 : 1} max={max} value={draft[field]} onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })} /></label>)}
       </div>
-      <fieldset><legend>Exercises</legend><div className="checks">{Object.values(catalog).map((item) =>
-        <label key={item.id}><input type="checkbox" checked={draft.exercises.includes(item.id)} onChange={(e) => setDraft({
-          ...draft, exercises: e.target.checked ? [...draft.exercises, item.id] : draft.exercises.filter((id) => id !== item.id),
-        })} />{item.name}</label>)}</div></fieldset>
-      <button>Save routine</button> <button className="secondary" type="button" onClick={() => setDraft(null)}>Cancel</button>
+      <fieldset><legend>Exercises</legend>
+        {draft.exercises.length > 0 ? <ul className="draft-exercise-list">{draft.exercises.map((id) => <li key={id}>
+          <strong>{catalog[id]?.name ?? id}</strong>
+          <button type="button" className="secondary" aria-label={"Remove " + (catalog[id]?.name ?? id)}
+            onClick={() => setDraft({ ...draft, exercises: draft.exercises.filter((entry) => entry !== id) })}>Remove</button>
+        </li>)}</ul> : <p>Choose the exercises you want to log when you start this routine.</p>}
+        <button type="button" className="secondary" onClick={() => setExercisePicker(true)}>Add exercise</button>
+      </fieldset>
+      {draft.exercises.length > 0 && <details className="workout-targets">
+        <summary>Customize individual exercise targets</summary>
+        <p>Exercises without an individual target use the routine defaults above.</p>
+        {draft.exercises.map((id) => {
+          const target = exerciseTarget(draft, id);
+          return <fieldset key={id}><legend>{catalog[id]?.name ?? id}</legend>
+            <div className="planner-fields">
+              {[["sets", "Sets", 1, 10], ["amount", exerciseUnit(id, catalog) + " per set", 1, 180], ["rest", "Rest (sec)", 0, 600]].map(([key, label, min, max]) =>
+                <label key={key}>{label}<input type="number" min={min} max={max} value={draft.targets?.[id]?.[key] ?? target[key]} required onChange={(event) => setDraft({
+                  ...draft, targets: { ...draft.targets, [id]: { ...target, [key]: event.target.value === "" ? "" : Number(event.target.value) } },
+                })} /></label>)}
+            </div>
+            {draft.targets?.[id] && <button type="button" className="secondary" onClick={() => {
+              const targets = { ...draft.targets };
+              delete targets[id];
+              setDraft({ ...draft, targets });
+            }}>Use routine defaults</button>}
+          </fieldset>;
+        })}
+      </details>}
+      <div className="actions"><button>Save routine</button><button className="secondary" type="button" onClick={() => setDraft(null)}>Cancel</button></div>
     </form>}
-    <section className="panel"><h2>Saved and premade routines</h2>
-      {routines.map((routine) => {
-        const preset = routine.id.startsWith("starter-");
-        return <article className="routine" key={routine.id}>
-          <h3>{routine.name}</h3>
-          <p>{preset ? "Premade" : "Saved"} · {data.gyms.find((place) => place.id === routine.gym)?.name ?? "Any gym"} · {routine.exercises.map((id) => catalog[id]?.name).filter(Boolean).join(", ")}</p>
-          <div className="actions">
-            <button onClick={() => start(routine)}>Start workout</button>
-            <button className="secondary" onClick={() => setDraft(preset ? { ...routine, id: makeId(), gym: gym.id } : routine)}>{preset ? "Customize" : "Edit"}</button>
-            {!preset && <>
-              <button className="secondary" onClick={() => { if (window.confirm("Remove this saved routine and its calendar entries?")) update({ routines: data.routines.filter((item) => item.id !== routine.id), scheduled: data.scheduled.filter((item) => item.routine !== routine.id) }); }}>Remove</button>
-            </>}
-          </div>
-        </article>;
-      })}
-    </section>
-  </main>;
-}
-
-function Logger({ session, history, finish, cancel }) {
-  const { routine, started, gym } = session;
-  const [now, setNow] = useState(Date.now);
-  const [rest, setRest] = useState(0);
-  const [notes, setNotes] = useState("");
-  const [sets, setSets] = useState(() => routine.exercises.flatMap((id) =>
-    Array.from({ length: routine.sets }, () => ({ id: makeId(), exercise: id, weight: 0, amount: routine.reps, done: false }))));
-  const [ids, setIds] = useState(routine.exercises);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, []);
-  const completed = sets.filter((set) => set.done);
-  function change(id, patch) {
-    setSets((previous) => previous.map((set) => set.id === id ? { ...set, ...patch } : set));
-  }
-  function replace(previous, next) {
-    if (!next || ids.includes(next)) return;
-    setIds(ids.map((id) => id === previous ? next : id));
-    setSets(sets.map((set) => set.exercise === previous ? { ...set, exercise: next, weight: 0, amount: routine.reps, done: false } : set));
-  }
-
-  return <main><h1>{routine.name}</h1>
-    <div className="planner-stats">
-      <article><span>Elapsed</span><strong>{clock(Math.max(0, Math.floor((now - started) / 1000)))}</strong></article>
-      <article><span>Rest timer</span><strong>{clock(Math.max(0, Math.ceil((rest - now) / 1000)))}</strong><button className="secondary" onClick={() => setRest(0)}>Reset rest</button></article>
-      <article><span>Sets completed</span><strong>{completed.length} / {sets.length}</strong></article>
     </div>
-    <form onSubmit={(e) => {
-      e.preventDefault();
-      if (completed.length) finish({ id: makeId(), name: routine.name, gym, day: localDay(), created: Date.now(), duration: Math.floor((Date.now() - started) / 1000), sets: completed, notes: notes.trim() });
-    }}>
-      {ids.map((id) => {
-        const last = history.find((entry) => entry.sets.some((set) => set.exercise === id))?.sets.filter((set) => set.exercise === id);
-        const exerciseSets = sets.filter((set) => set.exercise === id);
-        return <section className="panel" key={id}>
-          <h2>{catalog[id]?.name ?? id}</h2>
-          {last?.length > 0 && <p>Last session: {last.map((set) => `${set.weight} lb × ${set.amount} ${exerciseUnit(id).toLowerCase()}`).join(" · ")}</p>}
-          {exerciseSets.map((set, index) => <div className="set-row" key={set.id}>
-            <strong>Set {index + 1}</strong>
-            <label>Weight (lb)<input type="number" min="0" max="9999" step="any" required value={set.weight} onChange={(e) => change(set.id, { weight: Number(e.target.value) })} /></label>
-            <label>{exerciseUnit(id)}<input type="number" min="1" max="9999" required value={set.amount} onChange={(e) => change(set.id, { amount: Number(e.target.value) })} /></label>
-            <label className="check"><input type="checkbox" checked={set.done} onChange={(event) => {
-              change(set.id, { done: event.target.checked });
-              if (event.target.checked) setRest(Date.now() + routine.rest * 1000);
-            }} /> Done</label>
-            <button type="button" className="secondary" aria-label={`Remove set ${index + 1}`} onClick={() => setSets(sets.filter((entry) => entry.id !== set.id))}>Remove</button>
-          </div>)}
-          <div className="actions">
-            <button type="button" className="secondary" onClick={() => setSets([...sets, { id: makeId(), exercise: id, weight: exerciseSets.at(-1)?.weight ?? 0, amount: routine.reps, done: false }])}>Add set</button>
-            <button type="button" className="secondary" onClick={() => { setIds(ids.filter((entry) => entry !== id)); setSets(sets.filter((set) => set.exercise !== id)); }}>Skip exercise</button>
-            <select aria-label={`Replace ${catalog[id]?.name}`} value="" onChange={(e) => replace(id, e.target.value)}><option value="">Replace with…</option>
-              {Object.values(catalog).filter((item) => !ids.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </div>
-        </section>;
-      })}
-      <section className="panel"><label>Workout notes<textarea maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-        <div className="actions"><button disabled={!completed.length}>Finish and save workout</button>
-          <button className="secondary" type="button" onClick={() => { if (window.confirm("Discard this workout?")) cancel(); }}>Discard</button></div>
-      </section>
-    </form>
+    {exercisePicker && draft && <ExercisePicker exercises={Object.values(catalog)} history={data.history} excluded={draft.exercises}
+      onCreate={createExercise} onAdd={addDraftExercise} onClose={() => setExercisePicker(false)} />}
   </main>;
 }

@@ -1,27 +1,30 @@
-export default function ExerciseDetail({ exercise, headingRef, onOpen, onBack }) {
+import ExerciseVisual from "./ExerciseVisual";
+
+export default function ExerciseDetail({ exercise, headingRef, onOpen, onBack, backLabel = "Back to exercises" }) {
   return (
     <article className="exercise-detail">
-      <button type="button" className="exercise-back" onClick={onBack}>← Back to exercises</button>
+      <button type="button" className="exercise-back" onClick={onBack}>← {backLabel}</button>
       <h1 tabIndex={-1} ref={headingRef}>{exercise.name}</h1>
-      <p className="exercise-intro">{exercise.description}</p>
+      {exercise.description && <p className="exercise-intro">{exercise.description}</p>}
+      <ExerciseVisual key={exercise.id} exercise={exercise} />
+      {exercise.steps.length > 0 && <section>
+        <h2>How to do it</h2>
+        <ol>{exercise.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+      </section>}
       <dl className="exercise-facts">
-        <div><dt>Primary muscle</dt><dd>{exercise.muscle}</dd></div>
+        <div><dt>{["Cardio", "Mobility"].includes(exercise.muscle) ? "Activity type" : "Primary muscle"}</dt><dd>{exercise.muscle}</dd></div>
         {exercise.secondary.length > 0 && (
           <div><dt>Secondary muscles</dt><dd>{exercise.secondary.join(", ")}</dd></div>
         )}
         <div><dt>Equipment</dt><dd>{exercise.equipment.join(", ")}</dd></div>
         <div><dt>Difficulty</dt><dd>{exercise.difficulty}</dd></div>
-        <div><dt>Suggested starting volume</dt><dd>{exercise.prescription}</dd></div>
+        {exercise.prescription && <div><dt>Suggested starting volume</dt><dd>{exercise.prescription}</dd></div>}
       </dl>
-      <section>
-        <h2>How to do it</h2>
-        <ol>{exercise.steps.map((step) => <li key={step}>{step}</li>)}</ol>
-      </section>
-      <div className="exercise-guidance">
-        <section><h2>Form and common mistakes</h2><p>{exercise.form}</p></section>
-        <section><h2>Safety</h2><p>{exercise.safety}</p></section>
-      </div>
-      <section>
+      {(exercise.form || exercise.safety) && <div className="exercise-guidance">
+        {exercise.form && <section><h2>Form cues</h2><p>{exercise.form}</p></section>}
+        {exercise.safety && <section><h2>Safety</h2><p>{exercise.safety}</p></section>}
+      </div>}
+      {exercise.variations.length > 0 && <section>
         <h2>Variations and alternatives</h2>
         <ul>
           {exercise.variations.map((variation) => (
@@ -36,7 +39,7 @@ export default function ExerciseDetail({ exercise, headingRef, onOpen, onBack })
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
     </article>
   );
 }

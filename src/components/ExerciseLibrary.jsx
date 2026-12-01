@@ -1,29 +1,34 @@
 import { useRef, useState } from "react";
-import { exercises, filterExercises } from "../data/exercises";
+import { filterExercises, machineEquipmentFilter } from "../data/exercises";
+import { exerciseCatalog } from "../data/exerciseCatalog";
 import ExerciseDetail from "./ExerciseDetail";
 import "./ExerciseLibrary.css";
 
 const emptyFilters = { query: "", muscle: "", equipment: "", difficulty: "" };
-const filters = [
-  { key: "muscle", label: "Primary muscle", options: [...new Set(exercises.map((item) => item.muscle))].sort() },
-  { key: "equipment", label: "Equipment", options: [...new Set(exercises.flatMap((item) => item.equipment))].sort() },
+function exerciseFilters(items) {
+  return [
+  { key: "muscle", label: "Muscle or activity", options: [...new Set(items.map((item) => item.muscle))].sort() },
+  { key: "equipment", label: "Equipment", options: [machineEquipmentFilter, ...[...new Set(items.flatMap((item) => item.equipment))].sort()] },
   { key: "difficulty", label: "Difficulty", options: ["Beginner", "Intermediate", "Advanced"] },
-];
+  ];
+}
 
-export default function ExerciseLibrary() {
+export default function ExerciseLibrary({ items = exerciseCatalog }) {
   const [criteria, setCriteria] = useState(emptyFilters);
+  const [visibleCount, setVisibleCount] = useState(36);
   const [selected, setSelected] = useState(null);
   const resultButton = useRef(null);
   const searchInput = useRef(null);
   const [resultId, setResultId] = useState(null);
-  const results = filterExercises(exercises, criteria);
+  const results = filterExercises(items, criteria).sort((a, b) => a.name.localeCompare(b.name));
 
   function updateFilter(key, value) {
+    setVisibleCount(36);
     setCriteria((current) => ({ ...current, [key]: value }));
   }
 
   function openExercise(id) {
-    setSelected(exercises.find((item) => item.id === id));
+    setSelected(items.find((item) => item.id === id));
   }
 
   return (
@@ -49,11 +54,11 @@ export default function ExerciseLibrary() {
                 ref={searchInput}
                 type="search"
                 value={criteria.query}
-                placeholder="Try hamstrings, push-up, or dumbbells"
+                placeholder="Try leg press, cable row, or hamstrings"
                 onChange={(event) => updateFilter("query", event.target.value)}
               />
             </label>
-            {filters.map(({ key, label, options }) => (
+            {exerciseFilters(items).map(({ key, label, options }) => (
               <label key={key}>
                 {label}
                 <select value={criteria[key]} onChange={(event) => updateFilter(key, event.target.value)}>
@@ -68,13 +73,14 @@ export default function ExerciseLibrary() {
             {Object.values(criteria).some(Boolean) && (
               <button type="button" onClick={() => {
                 setCriteria(emptyFilters);
+                setVisibleCount(36);
                 searchInput.current?.focus();
               }}>Clear filters</button>
             )}
           </div>
           {results.length === 0 && <p>Try a different search or clear the filters.</p>}
           <ul className="exercise-grid">
-            {results.map((item) => (
+            {results.slice(0, visibleCount).map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
@@ -92,6 +98,7 @@ export default function ExerciseLibrary() {
               </li>
             ))}
           </ul>
+          {visibleCount < results.length && <div className="exercise-results"><button type="button" onClick={() => setVisibleCount((count) => count + 36)}>Show more exercises</button></div>}
         </>
       )}
     </main>

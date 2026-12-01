@@ -1,0 +1,47 @@
+.gym-map {
+  height: clamp(260px, 52svh, 480px);
+  border: 1px solid var(--gym-border);
+  border-radius: var(--gym-control-radius);
+  isolation: isolate;
+  background-color: #d4dde5;
+  background-image: radial-gradient(#a5b5c4 0.7px, transparent 0.7px);
+  background-size: 15px 15px;
+}
+
+.gym-map.is-picking { cursor: crosshair; }
+
+.gym-map-pin span {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border: 2px solid white;
+  border-radius: 50% 50% 50% 2px;
+  background: #175783;
+  transform: rotate(-45deg);
+  box-shadow: 0 2px 5px #0e1a2b66;
+}
+
+.gym-map-pin.is-private span { background: #6542ab; }
+.gym-map-pin.is-draft span { background: #df6228; }
+.gym-map-pin.is-selected span { outline: 3px solid #173950; background: #1584bd; }
+.gym-map-actions a { color: var(--gym-accent); }
+.gym-map-editor { margin-top: 1rem; }
+
+.gym-discovery { margin: 1rem 0; }
+.gym-discovery form { align-items: end; }
+.gym-discovery .gym-search-mode { flex: 0 1 10rem; }
+.gym-discovery .gym-search-query { flex: 1 1 15rem; }
+.gym-discovery p:empty { display: none; }
+.gym-discovery small a { color: var(--gym-accent); }
+.gym-city-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.gym-map-pin.is-favorite span { background: #856212; }
+.gym-pin-details { padding-top: 0.65rem; }
+.gym-favorites-filter { margin: 0.8rem 0; }
+.gym-directory-results { max-height: 31rem; overflow: auto; padding-inline: 3px; }
