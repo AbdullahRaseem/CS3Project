@@ -1,14 +1,16 @@
 .exercise-library {
   --exercise-panel: var(--gym-card);
-  --exercise-border: var(--gym-border);
+  --exercise-border: var(--gym-divider);
   --exercise-text: var(--gym-muted);
   --exercise-accent: var(--gym-accent);
   color-scheme: dark;
+  margin-top: clamp(1.5rem, 4vw, 2.75rem);
 }
 
 .exercise-library h1 {
   margin-bottom: 0.35em;
-  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-size: clamp(1.85rem, 5vw, 2.65rem);
+  line-height: 1.13;
   letter-spacing: -0.035em;
 }
 
@@ -24,7 +26,7 @@
   padding: clamp(1rem, 3vw, 1.5rem);
   margin: 1.5rem 0;
   border: 1px solid var(--exercise-border);
-  border-radius: 1rem;
+  border-radius: var(--gym-card-radius);
   background: var(--exercise-panel);
 }
 
@@ -43,11 +45,16 @@
   width: 100%;
   min-height: 44px;
   padding: 0.65rem;
-  border: 1px solid var(--exercise-border);
-  border-radius: 0.6rem;
+  border: 1px solid var(--gym-border);
+  border-radius: var(--gym-control-radius);
   background: var(--gym-field);
-  color: white;
+  color: var(--gym-text);
   font-size: 1rem;
+}
+
+.exercise-filters :is(input, select):focus {
+  border-color: var(--exercise-accent);
+  box-shadow: var(--gym-focus);
 }
 
 .exercise-results {
@@ -84,9 +91,9 @@
   gap: 0.55rem;
   width: 100%;
   height: 100%;
-  padding: 1.25rem;
+  padding: clamp(0.9rem, 2.7vw, 1.2rem);
   border: 1px solid var(--exercise-border);
-  border-radius: 0.9rem;
+  border-radius: var(--gym-card-radius);
   background: var(--exercise-panel);
   color: var(--exercise-text);
   text-align: left;
@@ -99,9 +106,11 @@
 }
 
 .exercise-card strong {
-  color: white;
+  color: var(--gym-text);
   font-size: 1.1rem;
 }
+
+.exercise-card strong { overflow-wrap: anywhere; }
 
 .exercise-category {
   color: var(--exercise-accent);

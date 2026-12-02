@@ -22,7 +22,7 @@
   box-shadow: 0 2px 5px #0e1a2b66;
 }
 
-.gym-map-pin.is-private span { background: #6542ab; }
+.gym-map-pin.is-private span { background: #35548e; }
 .gym-map-pin.is-draft span { background: #df6228; }
 .gym-map-pin.is-selected span { outline: 3px solid #173950; background: #1584bd; }
 .gym-map-actions a { color: var(--gym-accent); }
@@ -44,4 +44,45 @@
 .gym-map-pin.is-favorite span { background: #856212; }
 .gym-pin-details { padding-top: 0.65rem; }
 .gym-favorites-filter { margin: 0.8rem 0; }
-.gym-directory-results { max-height: 31rem; overflow: auto; padding-inline: 3px; }
+.gym-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 1rem;
+}
+.planner .gym-page-heading h1 { margin-bottom: 0.25rem; }
+.gym-page-heading p { margin: 0; color: var(--gym-muted); }
+.planner .gym-map-panel > h2, .planner .gym-icon-action { display: inline-flex; align-items: center; gap: 0.45rem; }
+.gym-map-panel > h2 svg, .gym-icon-action svg, .gym-short-address svg { flex: 0 0 auto; font-size: 1.1rem; color: var(--gym-accent); }
+.planner .gym-short-address { display: flex; align-items: baseline; gap: 0.3rem; margin: 0.25rem 0; font-size: 0.86rem; }
+.gym-short-address svg { align-self: center; font-size: 1rem; }
+.gym-directory-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 31rem;
+  overflow: auto;
+}
+.gym-directory-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--gym-divider);
+}
+.gym-directory-row:last-child { border-bottom: 0; }
+.gym-directory-row .actions { margin: 0; }
+.gym-directory-identity { flex: 1 1 11rem; min-width: 0; overflow-wrap: anywhere; }
+.gym-directory-identity small { color: var(--gym-muted); }
+.gym-directory-identity small:empty { display: none; }
+.planner .gym-favorite { padding-inline: 0.65rem; }
+.planner .gym-favorite[aria-pressed="true"] svg { color: #e7be71; }
+.gym-location-settings details { margin-top: 0.9rem; }
+.gym-location-settings details fieldset { margin-bottom: 0; }
+.gym-location-settings .gym-add-panel { padding: 1rem; margin-top: 0; border: 1px solid var(--gym-divider); }
+.gym-add-panel summary { font-weight: 700; }
+.gym-add-panel form { margin-top: 0.85rem; }

@@ -21,9 +21,8 @@
   min-width: 0;
   padding: 1rem;
   border-radius: var(--gym-card-radius);
-  border: 1px solid var(--gym-border);
-  border-top: 3px solid var(--gym-accent);
-  background: linear-gradient(150deg, var(--gym-selected), var(--gym-card) 68%);
+  border: 1px solid var(--gym-divider);
+  background: var(--gym-card);
 }
 
 .routine-card h3 { margin-top: 0; font-size: 1.17rem; }
@@ -41,12 +40,12 @@
 
 .routine-preview li {
   padding: 0.3rem 0.55rem;
-  border-radius: 5px;
+  border-radius: 999px;
   background: var(--gym-secondary);
 }
 
 .quick-routines { margin: 0.75rem 0; }
-.quick-routines .secondary { display: grid; gap: 0.35rem; text-align: left; border-inline-start: 3px solid var(--gym-accent); }
+.quick-routines .secondary { display: grid; gap: 0.35rem; text-align: left; }
 .quick-routines small { color: var(--gym-muted); font-weight: 400; }
 .equipment-inventory { margin-top: 1rem; }
 .target-routine-form { padding-top: 0.7rem; border-top: 1px solid var(--gym-divider); }
@@ -73,7 +72,7 @@
   background: var(--gym-card);
 }
 
-.exercise-picker-dialog::backdrop { background: #0b0716cc; }
+.exercise-picker-dialog::backdrop { background: #02050dde; }
 .gymfit-dialog-header {
   position: sticky;
   z-index: 1;
@@ -129,7 +128,6 @@
   margin-bottom: 0.85rem;
   background: var(--gym-selected);
   border: 1px solid var(--gym-border);
-  border-bottom: 3px solid var(--gym-accent);
   border-radius: var(--gym-card-radius);
 }
 
@@ -148,7 +146,7 @@
   background: var(--gym-card);
 }
 
-.logger-exercise > header { padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--gym-divider); }
+.logger-exercise > header { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--gym-divider); }
 .planner button.logger-exercise-name {
   display: flex;
   align-items: center;

@@ -80,7 +80,7 @@ function MovementDiagram({ end, label }) {
       ctx.stroke();
     };
     const body = "#8ddcff";
-    ctx.fillStyle = "#363458";
+    ctx.fillStyle = "#1b3957";
     ctx.fillRect(32, 10, 178, 162);
     line([[120, 68], [120, 125]], body, 21);
     line([[120, 121], [101, 193]], body, 10);
@@ -91,7 +91,7 @@ function MovementDiagram({ end, label }) {
     ctx.beginPath();
     ctx.arc(121, 45, 12, 0, Math.PI * 2);
     ctx.fill();
-    line([[54, 198], [190, 198]], "#555172", 2);
+    line([[54, 198], [190, 198]], "#405d7a", 2);
   }, [end]);
   return <canvas ref={canvas} width="242" height="225" role="img" aria-label={label}>{label}</canvas>;
 }

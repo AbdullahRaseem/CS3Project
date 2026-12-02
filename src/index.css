@@ -1,27 +1,28 @@
 :root {
-  --gym-canvas: #110c1d;
-  --gym-card: #211930;
-  --gym-field: #342944;
-  --gym-secondary: #292038;
-  --gym-selected: #292344;
-  --gym-border: #57466d;
-  --gym-divider: #3a2c4d;
-  --gym-text: #fff;
-  --gym-muted: #c9c2d6;
-  --gym-accent: #55c5ff;
-  --gym-accent-hover: #8ad9ff;
-  --gym-ink: #101525;
+  --gym-canvas: #060a11;
+  --gym-card: #0d1829;
+  --gym-field: #101f34;
+  --gym-secondary: #142238;
+  --gym-selected: #192f4c;
+  --gym-border: #3e6286;
+  --gym-divider: #273f5a;
+  --gym-text: #f2f7ff;
+  --gym-muted: #b4c8df;
+  --gym-accent: #90dfff;
+  --gym-accent-hover: #c0edff;
+  --gym-ink: #061321;
   --gym-control-radius: 12px;
-  --gym-card-radius: 18px;
+  --gym-card-radius: 20px;
+  --gym-gleam: linear-gradient(145deg, #b9edff, #7dccf8 48%, #58a8e8);
+  --gym-glint-panel: radial-gradient(ellipse at top right, #244a76 0%, transparent 56%), var(--gym-card);
+  --gym-glint-outline: inset 0 1px 0 rgb(154 218 255 / 13%);
+  --gym-shadow: 0 12px 30px rgb(0 0 0 / 32%);
+  --gym-focus: 0 0 0 3px rgb(144 223 255 / 20%);
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-html {
-  scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
   margin: 0;
@@ -29,16 +30,19 @@ body {
   min-height: 100vh;
   background: var(--gym-canvas);
   color: var(--gym-text);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
 }
 
-button,
-input,
-select {
-  font-family: inherit;
-}
+button, input, select, textarea { font-family: inherit; }
 
-:where(button, input, select, textarea, summary):focus-visible {
+::selection { background: var(--gym-accent); color: var(--gym-ink); }
+
+:where(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--gym-accent);
   outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

@@ -4,7 +4,39 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isUser(uid) { return signedIn() && request.auth.uid == uid; }
     function publicGym(id) {
-      return id == 'lakeway' || exists(/databases/$(database)/documents/gymDirectory/$(id));
+      return id != 'home' && (id == 'lakeway' || exists(/databases/$(database)/documents/gymDirectory/$(id)));
+    }
+
+    function validUid(uid) {
+      return uid is string && uid.size() > 0 && uid.size() <= 128 && uid.matches('^[^/]+$');
+    }
+
+    function validName(item) {
+      return item.keys().hasOnly(['name']) && item.name is string && item.name.size() > 0 && item.name.size() <= 80;
+    }
+
+    function unblocked(first, second) {
+      return !exists(/databases/$(database)/documents/users/$(first)/blocks/$(second))
+        && !exists(/databases/$(database)/documents/users/$(second)/blocks/$(first));
+    }
+
+    function follows(owner, target) {
+      let follow = get(/databases/$(database)/documents/gymFollows/$(owner + '_' + target));
+      return follow != null && follow.data.owner == owner && follow.data.target == target;
+    }
+
+    function inviteToken(token) {
+      return token is string && token.matches('^[a-f0-9]{32}$');
+    }
+
+    function ownsActiveInvite(uid, token) {
+      let invite = getAfter(/databases/$(database)/documents/friendInvites/$(token));
+      return invite != null && invite.data.owner == uid && invite.data.expires > request.time;
+    }
+
+    function isCurrentInvite(uid, token) {
+      let current = get(/databases/$(database)/documents/users/$(uid)/friendInvite/current);
+      return current != null && current.data.token == token;
     }
 
     function validGymLocation(location) {
@@ -13,33 +45,116 @@ service cloud.firestore {
         && location.lng is number && location.lng >= -180 && location.lng <= 180;
     }
 
+    function validSharedRoutine(item, gymPost) {
+      return item is map
+        && item.keys().hasOnly(['name', 'description', 'sets', 'reps', 'rest', 'exercises', 'targets', 'community', 'attachment'])
+        && (gymPost || (!('community' in item) && !('attachment' in item)))
+        && item.name is string && item.name.size() > 0 && item.name.size() <= 80
+        && item.get('description', '') is string && item.get('description', '').size() <= 240
+        && item.sets is int && item.sets >= 1 && item.sets <= 10
+        && item.reps is int && item.reps >= 1 && item.reps <= 180
+        && item.rest is int && item.rest >= 0 && item.rest <= 600
+        && item.exercises is list && item.exercises.size() > 0 && item.exercises.size() <= 30
+        && item.exercises[0] is string && item.exercises.size() == item.exercises.toSet().size()
+        && (!('targets' in item) || (item.targets is map && item.targets.keys().hasOnly(item.exercises)));
+    }
+
+    function communityAtGym(community, gymId) {
+      let group = get(/databases/$(database)/documents/gymPosts/$(community));
+      return group != null && group.data.kind == 'community' && group.data.gymId == gymId;
+    }
+
+    function validGymPostGroup(kind, item, gymId) {
+      let group = item.get('community', '');
+      return group == '' || (kind in ['post', 'routine', 'recipe', 'mealPlan']
+        && group is string && group.size() <= 200 && group.matches('^[^/]+$')
+        && communityAtGym(group, gymId));
+    }
+
+    function trimmedText(value, maxLength) {
+      return value is string && value.size() <= maxLength
+        && value.matches('(?s)^[^\\s\\p{Z}](.*[^\\s\\p{Z}])?$');
+    }
+
+    function validPostAttachment(kind, item) {
+      return !('attachment' in item) || (kind in ['post', 'routine', 'recipe', 'mealPlan']
+        && item.attachment is map && item.attachment.keys().hasOnly(['mime', 'data'])
+        && item.attachment.mime in ['image/jpeg', 'image/png', 'image/webp']
+        && item.attachment.data is string && item.attachment.data.size() >= 4
+        && item.attachment.data.size() <= 350000 && item.attachment.data.size() % 4 == 0
+        && item.attachment.data.matches('^[A-Za-z0-9+/]+={0,2}$'));
+    }
+
+    function mealField(value) {
+      return value is string && value.size() <= 160;
+    }
+
+    function macroGrams(value, name) {
+      return !(name in value) || (value[name] is number && value[name] >= 0 && value[name] <= 1000);
+    }
+
+    function mealMacros(value) {
+      return value is map && value.size() > 0
+        && value.keys().hasOnly(['protein', 'carbs', 'fat'])
+        && macroGrams(value, 'protein') && macroGrams(value, 'carbs') && macroGrams(value, 'fat');
+    }
+
+    function macrosForMeal(macros, meal) {
+      return !(meal in macros) || mealMacros(macros[meal]);
+    }
+
+    function validPlanMacros(macros) {
+      return macros is map && macros.keys().hasOnly(['breakfast', 'lunch', 'dinner', 'snacks'])
+        && macrosForMeal(macros, 'breakfast') && macrosForMeal(macros, 'lunch')
+        && macrosForMeal(macros, 'dinner') && macrosForMeal(macros, 'snacks');
+    }
+
+    function validMealPlan(item) {
+      return item.keys().hasOnly(['name', 'description', 'breakfast', 'lunch', 'dinner', 'snacks',
+          'community', 'attachment', 'macros'])
+        && item.name is string && item.name.size() > 0 && item.name.size() <= 80
+        && item.name.matches('(?s).*[^\\s\\p{Z}].*')
+        && item.description is string && item.description.size() <= 240
+        && mealField(item.breakfast) && mealField(item.lunch) && mealField(item.dinner) && mealField(item.snacks)
+        && (item.breakfast + item.lunch + item.dinner + item.snacks).matches('(?s).*[^\\s\\p{Z}].*')
+        && (!('macros' in item) || validPlanMacros(item.macros));
+    }
+
     function validPost(kind, item) {
-      return (kind == 'post' && item.text is string && item.text.size() <= 1200
-          && item.media is string && item.media.size() <= 500
-          && item.community is string && item.community.size() <= 200)
-        || (kind == 'community' && item.name is string && item.name.size() <= 80
+      return (kind == 'post' && item.keys().hasOnly(['text', 'media', 'community', 'attachment'])
+          && item.text is string && item.text.size() <= 1200 && item.get('media', '') == ''
+          && (trimmedText(item.text, 1200) || (item.text == '' && 'attachment' in item)))
+        || (kind == 'community' && item.keys().hasOnly(['name', 'description'])
+          && item.name is string && item.name.size() <= 80
           && item.description is string && item.description.size() <= 500)
-        || (kind == 'score' && item.workouts is int && item.workouts > 0
+        || (kind == 'score' && item.keys().hasOnly(['workouts', 'volume'])
+          && item.workouts is int && item.workouts > 0
           && item.volume is number && item.volume >= 0)
-        || (kind == 'routine' && item.name is string && item.name.size() <= 80
-          && item.sets is int && item.sets >= 1 && item.sets <= 10
-          && item.reps is int && item.reps >= 1 && item.reps <= 180
-          && item.rest is int && item.rest >= 0 && item.rest <= 600
-          && item.exercises is list && item.exercises.size() > 0 && item.exercises.size() <= 30)
-        || (kind == 'recipe' && item.name is string && item.name.size() <= 100
+        || (kind == 'routine' && validSharedRoutine(item, true))
+        || (kind == 'mealPlan' && validMealPlan(item))
+        || (kind == 'recipe' && item.keys().hasOnly(['name', 'description', 'directions', 'ingredients', 'community', 'attachment'])
+          && item.name is string && item.name.size() <= 100
+          && item.get('description', '') is string && item.get('description', '').size() <= 240
           && item.directions is string && item.directions.size() <= 1500
           && item.ingredients is list && item.ingredients.size() > 0 && item.ingredients.size() <= 50);
     }
 
     match /users/{uid} {
       allow read, create, update: if isUser(uid);
+      match /friendInvite/current {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid)
+          && request.resource.data.keys().hasOnly(['token'])
+          && inviteToken(request.resource.data.token)
+          && ownsActiveInvite(uid, request.resource.data.token);
+      }
       match /plannerRecords/{recordId} {
         allow read: if isUser(uid);
         allow create, update: if isUser(uid)
           && request.resource.data.keys().hasOnly(['section', 'item', 'order', 'op'])
           && request.resource.data.section in ['gyms', 'favoriteGyms', 'routines', 'routineFolders',
             'customExercises', 'trainingPlans', 'history', 'goals', 'tasks', 'meals', 'recipes',
-            'scheduled', 'foods', 'preferences', 'selectedGym']
+            'scheduled', 'foods', 'mealPlans', 'preferences', 'selectedGym']
           && request.resource.data.order is number
           && request.resource.data.op is string && request.resource.data.op.size() <= 80
           && (request.resource.data.item == null || request.resource.data.item is map)
@@ -49,6 +164,39 @@ service cloud.firestore {
             || !('location' in request.resource.data.item));
       }
       match /following/{target} { allow read, write: if isUser(uid); }
+      match /blocks/{target} {
+        allow read, delete: if isUser(uid);
+        allow create, update: if isUser(uid) && validUid(target) && target != uid
+          && request.resource.data.keys().hasOnly(['target']) && request.resource.data.target == target;
+      }
+    }
+    match /memberProfiles/{uid} {
+      allow get: if signedIn();
+      allow create, update: if isUser(uid) && validName(request.resource.data);
+      allow delete: if isUser(uid);
+    }
+    match /friendInvites/{token} {
+      allow get: if signedIn() && (resource == null
+        ? isCurrentInvite(request.auth.uid, token)
+        : (isUser(resource.data.owner) || (resource.data.expires > request.time
+          && isCurrentInvite(resource.data.owner, token)
+          && unblocked(request.auth.uid, resource.data.owner))));
+      allow create: if inviteToken(token) && isUser(request.resource.data.owner)
+        && request.resource.data.keys().hasOnly(['owner', 'created', 'expires'])
+        && request.resource.data.created is timestamp && request.resource.data.created == request.time
+        && request.resource.data.expires is timestamp && request.resource.data.expires > request.time
+        && request.resource.data.expires <= request.time + duration.value(8, 'd');
+      allow delete: if isUser(resource.data.owner);
+    }
+    match /gymMembers/{gymId}/members/{uid} {
+      function canBrowseRoster() {
+        return signedIn() && publicGym(gymId)
+          && exists(/databases/$(database)/documents/gymMembers/$(gymId)/members/$(request.auth.uid));
+      }
+      allow get: if isUser(uid) || canBrowseRoster();
+      allow list: if canBrowseRoster();
+      allow create, update: if isUser(uid) && publicGym(gymId) && validName(request.resource.data);
+      allow delete: if isUser(uid);
     }
     match /gymDirectory/{id} {
       allow read: if signedIn();
@@ -71,9 +219,11 @@ service cloud.firestore {
       function validGymPost() {
         return signedIn() && request.resource.data.owner == request.auth.uid
         && request.resource.data.gymId is string && publicGym(request.resource.data.gymId)
-        && request.resource.data.kind in ['routine', 'recipe', 'post', 'score', 'community']
+        && request.resource.data.kind in ['routine', 'recipe', 'mealPlan', 'post', 'score', 'community']
         && request.resource.data.author is string && request.resource.data.author.size() <= 200
         && request.resource.data.created is int && request.resource.data.item is map
+        && validGymPostGroup(request.resource.data.kind, request.resource.data.item, request.resource.data.gymId)
+        && validPostAttachment(request.resource.data.kind, request.resource.data.item)
         && validPost(request.resource.data.kind, request.resource.data.item)
         && request.resource.data.keys().hasOnly(['kind', 'gymId', 'owner', 'author', 'created', 'item']);
       }
@@ -83,22 +233,68 @@ service cloud.firestore {
         && resource.data.gymId == request.resource.data.gymId;
       allow delete: if isUser(resource.data.owner);
     }
+    match /gymChats/{gymId}/rooms/{roomId}/messages/{messageId} {
+      function canChat() {
+        return signedIn() && publicGym(gymId)
+          && (roomId == 'general' || communityAtGym(roomId, gymId))
+          && exists(/databases/$(database)/documents/gymMembers/$(gymId)/members/$(request.auth.uid));
+      }
+
+      function validChatMessage(message) {
+        return message.keys().hasOnly(['sender', 'text', 'created'])
+          && isUser(message.sender)
+          && trimmedText(message.text, 600)
+          && message.created is timestamp && message.created == request.time;
+      }
+
+      allow get: if canChat();
+      allow list: if canChat() && request.query.limit <= 50;
+      allow create: if canChat() && validChatMessage(request.resource.data);
+      allow delete: if canChat() && isUser(resource.data.sender);
+    }
     match /gymFollows/{id} {
       allow read: if signedIn() && (resource.data.target == request.auth.uid || resource.data.owner == request.auth.uid);
       allow create: if signedIn() && request.resource.data.owner == request.auth.uid
-        && request.resource.data.target is string && id == request.auth.uid + '_' + request.resource.data.target
+        && validUid(request.resource.data.target) && request.resource.data.target != request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.target
+        && unblocked(request.auth.uid, request.resource.data.target)
         && request.resource.data.keys().hasOnly(['owner', 'target']);
       allow delete: if isUser(resource.data.owner);
+    }
+    match /friendActivity/{uid}/posts/{id} {
+      function canReadActivity() {
+        return isUser(uid) || (signedIn() && unblocked(request.auth.uid, uid)
+          && follows(request.auth.uid, uid) && follows(uid, request.auth.uid));
+      }
+
+      function validActivity(post) {
+        return post.keys().hasAll(['kind', 'text', 'created'])
+          && post.keys().hasOnly(['kind', 'text', 'created', 'routine'])
+          && post.created is timestamp && post.created == request.time
+          && post.text is string && post.text.size() <= 500
+          && (post.text == '' || post.text.matches('(?s)^[^\\s\\p{Z}](.*[^\\s\\p{Z}])?$'))
+          && ((post.kind == 'update' && post.text.size() > 0 && !('routine' in post))
+            || (post.kind == 'workout' && validSharedRoutine(post.routine, false)));
+      }
+
+      allow get: if canReadActivity();
+      allow list: if canReadActivity() && request.query.limit <= 12;
+      allow create: if isUser(uid) && validActivity(request.resource.data);
+      allow delete: if isUser(uid);
     }
     match /gymMessages/{id} {
       allow read: if signedIn() && (resource.data.sender == request.auth.uid || resource.data.recipient == request.auth.uid);
       allow create: if signedIn() && request.resource.data.sender == request.auth.uid
-        && request.resource.data.recipient is string && request.resource.data.recipient != request.auth.uid
+        && validUid(request.resource.data.recipient) && request.resource.data.recipient != request.auth.uid
+        && unblocked(request.auth.uid, request.resource.data.recipient)
+        && follows(request.auth.uid, request.resource.data.recipient)
+        && follows(request.resource.data.recipient, request.auth.uid)
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1200
         && request.resource.data.senderName is string && request.resource.data.senderName.size() <= 200
         && request.resource.data.recipientName is string && request.resource.data.recipientName.size() <= 200
         && request.resource.data.created is int
-        && request.resource.data.keys().hasOnly(['sender', 'recipient', 'senderName', 'recipientName', 'text', 'created']);
+        && request.resource.data.keys().hasOnly(['sender', 'recipient', 'senderName', 'recipientName', 'text', 'created', 'routine'])
+        && (!('routine' in request.resource.data) || validSharedRoutine(request.resource.data.routine, false));
     }
   }
 }

@@ -2,12 +2,14 @@ import { useState } from "react";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import CalendarTodayOutlined from "@mui/icons-material/CalendarTodayOutlined";
 import CheckRounded from "@mui/icons-material/CheckRounded";
+import DynamicFeedRounded from "@mui/icons-material/DynamicFeedRounded";
 import FitnessCenterRounded from "@mui/icons-material/FitnessCenterRounded";
 import InsightsRounded from "@mui/icons-material/InsightsRounded";
 import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
 import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 import { dateLabel, localDay, starterRoutines } from "../data/planner";
+import { NutritionHome } from "./Nutrition";
 
 const muscles = ["Chest", "Back", "Legs", "Shoulders", "Biceps", "Triceps", "Abs"];
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -123,9 +125,15 @@ export default function HomeDashboard({ data, today, displayName, gym, gyms, ses
             <span className="dashboard-tool-icon"><InsightsRounded aria-hidden="true" /></span>
             <strong>Training progress</strong><ArrowForwardRounded aria-hidden="true" />
           </button>
+          <button type="button" className="dashboard-tool" onClick={() => navigate("Activity")}>
+            <span className="dashboard-tool-icon"><DynamicFeedRounded aria-hidden="true" /></span>
+            <strong>Friends activity</strong><ArrowForwardRounded aria-hidden="true" />
+          </button>
         </div>
       </section>
     </div>
+
+    <NutritionHome data={data} today={today} onOpen={() => navigate("Nutrition")} />
 
     <details className="dashboard-setup">
       <summary><PlaceOutlined aria-hidden="true" /><span>Training setup</span><small>{gym.name}</small></summary>

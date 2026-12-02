@@ -1,0 +1,161 @@
+import { useEffect, useState } from "react";
+import {
+  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, where, writeBatch,
+} from "firebase/firestore";
+import { db } from "../firebase";
+
+const unavailable = "Social data is unavailable. Check your connection and try again.";
+const emptyRows = [];
+const fallbackName = "Gym member";
+const validContactId = (id) => typeof id === "string" && id.length > 0 && id.length <= 128 && !/[/\s]/.test(id);
+
+function useCollectionRows(path, field, value, enabled) {
+  const key = enabled && path ? JSON.stringify([path, field, value]) : "";
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    if (!key) return;
+    const ref = collection(db, path);
+    const source = field ? query(ref, where(field, "==", value)) : ref;
+    return onSnapshot(source, (snapshot) => {
+      setResult({ key, rows: snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })), error: "" });
+    }, () => {
+      setResult({ key, rows: emptyRows, error: unavailable });
+    });
+  }, [key, path, field, value]);
+
+  return {
+    rows: result?.key === key ? result.rows : emptyRows,
+    error: result?.key === key ? result.error : "",
+    loading: Boolean(key && result?.key !== key),
+  };
+}
+
+export function useMemberProfile(uid) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    if (!uid) return;
+    return onSnapshot(doc(db, "memberProfiles", uid), (snapshot) => {
+      setState({ uid, profile: snapshot.exists() ? snapshot.data() : null, error: "" });
+    }, () => {
+      setState({ uid, profile: null, error: unavailable });
+    });
+  }, [uid]);
+  return state && state.uid === uid ? { ...state, loading: false } : { profile: null, error: "", loading: Boolean(uid) };
+}
+
+export function useConnections(user) {
+  const uid = user?.uid;
+  const outgoing = useCollectionRows("gymFollows", "owner", uid, Boolean(uid));
+  const incoming = useCollectionRows("gymFollows", "target", uid, Boolean(uid));
+  const blocks = useCollectionRows(uid ? `users/${uid}/blocks` : "", null, null, Boolean(uid));
+  const ids = [...new Set([
+    ...outgoing.rows.map((edge) => edge.target),
+    ...incoming.rows.map((edge) => edge.owner),
+    ...blocks.rows.map((edge) => edge.id),
+  ])].filter((id) => validContactId(id) && id !== uid).sort();
+  const idsKey = JSON.stringify(ids);
+  const [details, setDetails] = useState({ key: "", names: {} });
+
+  useEffect(() => {
+    let live = true;
+    const keys = JSON.parse(idsKey);
+    if (keys.length) {
+      Promise.allSettled(keys.map((id) => getDoc(doc(db, "memberProfiles", id)))).then((results) => {
+        if (!live) return;
+        const names = Object.fromEntries(results.flatMap((result, index) => {
+          const profile = result.status === "fulfilled" ? result.value.data() : undefined;
+          return profile?.name ? [[keys[index], profile.name]] : [];
+        }));
+        setDetails({ key: idsKey, names });
+      });
+    }
+    return () => { live = false; };
+  }, [idsKey]);
+
+  const blockedIds = new Set(blocks.rows.map((record) => record.id));
+  const profile = (id) => ({ id, name: details.key === idsKey ? details.names[id] ?? fallbackName : fallbackName });
+  const following = outgoing.rows.filter((edge) => !blockedIds.has(edge.target)).map((edge) => profile(edge.target));
+  const followers = incoming.rows.filter((edge) => !blockedIds.has(edge.owner)).map((edge) => profile(edge.owner));
+  const followerIds = new Set(followers.map((contact) => contact.id));
+  return {
+    following, followers,
+    friends: following.filter((contact) => followerIds.has(contact.id)),
+    blocked: [...blockedIds].map(profile),
+    error: outgoing.error || incoming.error || blocks.error,
+    loading: outgoing.loading || incoming.loading || blocks.loading,
+  };
+}
+
+export function useGymMembers(gymId, enabled) {
+  return useCollectionRows(gymId ? `gymMembers/${gymId}/members` : "", null, null, enabled);
+}
+
+export function useMessages(uid) {
+  const sent = useCollectionRows("gymMessages", "sender", uid, Boolean(uid));
+  const received = useCollectionRows("gymMessages", "recipient", uid, Boolean(uid));
+  return {
+    rows: [...sent.rows, ...received.rows].sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)),
+    error: sent.error || received.error,
+    loading: sent.loading || received.loading,
+  };
+}
+
+function cleanName(name) {
+  return name?.trim().slice(0, 80) || fallbackName;
+}
+
+export function writeMemberProfile(uid, name) {
+  return setDoc(doc(db, "memberProfiles", uid), { name: cleanName(name) });
+}
+
+export function setGymMembership(gymId, uid, name, joined) {
+  const ref = doc(db, "gymMembers", gymId, "members", uid);
+  return joined ? deleteDoc(ref) : setDoc(ref, { name: cleanName(name) });
+}
+
+export function toggleFollow(uid, contactId, isFollowing) {
+  const edge = doc(db, "gymFollows", uid + "_" + contactId);
+  const mirror = doc(db, "users", uid, "following", contactId);
+  const batch = writeBatch(db);
+  if (isFollowing) {
+    batch.delete(edge);
+    batch.delete(mirror);
+  } else {
+    batch.set(edge, { owner: uid, target: contactId });
+    batch.set(mirror, { target: contactId });
+  }
+  return batch.commit();
+}
+
+export async function setMemberBlock(uid, contactId, blocked, isFollowing) {
+  const block = doc(db, "users", uid, "blocks", contactId);
+  if (blocked) return deleteDoc(block);
+  const batch = writeBatch(db);
+  batch.set(block, { target: contactId });
+  if (isFollowing) {
+    batch.delete(doc(db, "gymFollows", uid + "_" + contactId));
+    batch.delete(doc(db, "users", uid, "following", contactId));
+  }
+  return batch.commit();
+}
+
+export function sendPrivateMessage({ sender, recipient, senderName, recipientName, text, routine }) {
+  return addDoc(collection(db, "gymMessages"), {
+    sender,
+    recipient,
+    senderName: cleanName(senderName),
+    recipientName: cleanName(recipientName),
+    text,
+    created: Date.now(),
+    ...(routine && { routine }),
+  });
+}
+
+export async function findMemberByCode(code) {
+  const key = code.trim();
+  if (!validContactId(key)) throw new Error("Enter a complete contact code.");
+  const snapshot = await getDoc(doc(db, "memberProfiles", key));
+  if (!snapshot.exists()) throw new Error("No social profile matches that code.");
+  return { id: snapshot.id, name: cleanName(snapshot.data().name) };
+}

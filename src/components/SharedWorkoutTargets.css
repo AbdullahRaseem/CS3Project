@@ -1,0 +1,20 @@
+.community-attachment .shared-workout-targets,
+.activity-workout .shared-workout-targets,
+.shared-workout-targets {
+  list-style: none;
+  padding: 0;
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+}
+.shared-workout-targets li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--gym-divider);
+}
+.shared-workout-targets li:last-child { border-bottom: 0; }
+.shared-workout-targets strong { color: var(--gym-text); }
+.shared-workout-targets span { color: var(--gym-accent); }

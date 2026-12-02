@@ -5,7 +5,7 @@ import "./Login.css";
 import SignIn from "./SignIn";
 import SignUp from "./SignUp";
 
-function Login({ onLogin }) {
+function Login({ onLogin, hasInvite }) {
   const [activeScreen, setActiveScreen] = useState("signin");
 
   return (
@@ -19,7 +19,7 @@ function Login({ onLogin }) {
         <h1>GymFit Planner</h1>
 
         <p className="login-subtitle">
-          Your gym. Your goals. Your workout.
+          {hasInvite ? "Sign in or create an account to open your friend invite." : "Your gym. Your goals. Your workout."}
         </p>
 
         {/* AUTHENTICATION SCREENS */}

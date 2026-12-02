@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { collection, doc, onSnapshot, writeBatch } from "firebase/firestore";
+import { collection, doc, onSnapshot, runTransaction, writeBatch } from "firebase/firestore";
 import { db } from "../firebase";
 import { initialData, localDay } from "../data/planner";
 import { changedRecords, materializePlanner, migrateLocalRecords } from "../data/plannerRecords";
@@ -10,18 +10,53 @@ function readCache(key) {
     return {
       data: { ...initialData, ...saved, preferences: { ...initialData.preferences, ...saved.preferences } },
       pending: new Map(_cloud?.pending ?? []),
+      imports: new Set(_cloud?.imports ?? []),
       imported: _cloud?.imported === true,
       remote: new Map(),
     };
   } catch {
-    return { data: initialData, pending: new Map(), imported: false, remote: new Map() };
+    return { data: initialData, pending: new Map(), imports: new Set(), imported: false, remote: new Map() };
   }
 }
 
-function persist(key, model) {
-  localStorage.setItem(key, JSON.stringify({
-    ...model.data, _cloud: { imported: model.imported, pending: [...model.pending] },
-  }));
+function saveCache(key, model) {
+  try {
+    localStorage.setItem(key, JSON.stringify({
+      ...model.data, _cloud: { imported: model.imported, pending: [...model.pending], imports: [...model.imports] },
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function addsPrivatePin(previous, gyms) {
+  if (!gyms) return false;
+  const previousPins = new Map(previous.gyms.map((gym) => [gym.id, gym.location]));
+  return gyms.some(({ id, visibility, location }) => {
+    const before = previousPins.get(id);
+    return visibility === "Private" && location && (location.lat !== before?.lat || location.lng !== before?.lng);
+  });
+}
+
+// Legacy cache entries are offered to Firestore only if no cloud record exists.
+async function importBatch(records, entries) {
+  return runTransaction(db, async (transaction) => {
+    const refs = entries.map(([id]) => doc(records, id));
+    const existing = await Promise.all(refs.map((ref) => transaction.get(ref)));
+    return new Map(entries.map(([id, record], index) => {
+      if (existing[index].exists()) return [id, existing[index].data()];
+      transaction.set(refs[index], record);
+      return [id, record];
+    }));
+  });
+}
+
+async function writeChanges(records, entries) {
+  const batch = writeBatch(db);
+  for (const [id, record] of entries) batch.set(doc(records, id), record);
+  await batch.commit();
+  return new Map(entries);
 }
 
 export default function usePlannerData(user) {
@@ -46,12 +81,7 @@ export default function usePlannerData(user) {
 
     function present() {
       model.data = materializePlanner(model.remote, model.pending, model.data);
-      try {
-        persist(key, model);
-        setStorageError(false);
-      } catch {
-        setStorageError(true);
-      }
+      setStorageError(!saveCache(key, model));
       setData(model.data);
     }
 
@@ -59,24 +89,32 @@ export default function usePlannerData(user) {
       if (!alive || !ready || flushing || !mayWrite) return;
       flushing = true;
       try {
-        while (alive && model.pending.size) {
-          const entries = [...model.pending].slice(0, 100);
+        while (alive && ready && model.pending.size) {
+          const queue = [...model.pending];
+          const edits = queue.filter(([id]) => !model.imports.has(id));
+          const entries = edits.length ? edits.slice(0, 100) : queue.slice(0, 40);
           const previousOps = new Map(entries.map(([id]) => [id, model.remote.get(id)?.op]));
-          const batch = writeBatch(db);
-          for (const [id, record] of entries) batch.set(doc(records, id), record);
-          setSyncStatus("Syncing with Firebase…");
-          await batch.commit();
+          setSyncStatus(edits.length ? "Syncing with Firebase…" : "Importing browser data to Firebase…");
+          const saved = await (edits.length ? writeChanges : importBatch)(records, entries);
           if (!alive) return;
           for (const [id, record] of entries) {
-            if (model.remote.get(id)?.op === previousOps.get(id)) model.remote.set(id, record);
-            if (model.pending.get(id)?.op === record.op) model.pending.delete(id);
+            if (model.remote.get(id)?.op === previousOps.get(id)) model.remote.set(id, saved.get(id));
+            if (model.pending.get(id)?.op === record.op) {
+              model.pending.delete(id);
+              model.imports.delete(id);
+            }
           }
           present();
         }
-        if (alive) setSyncStatus("Synced to Firebase");
-      } catch {
-        mayWrite = false;
-        if (alive) setSyncStatus("Saved on this device · Firebase write failed");
+        if (alive && ready && !model.pending.size) setSyncStatus("Synced to Firebase");
+      } catch (error) {
+        if (error.code === "unavailable") {
+          ready = false;
+          if (alive) setSyncStatus("Waiting for Firebase connection…");
+        } else {
+          mayWrite = false;
+          if (alive) setSyncStatus("Firebase write failed · changes pending");
+        }
       } finally {
         flushing = false;
       }
@@ -86,20 +124,28 @@ export default function usePlannerData(user) {
     const unsubscribe = onSnapshot(records, { includeMetadataChanges: true }, (snapshot) => {
       if (!alive || snapshot.metadata.hasPendingWrites) return;
       if (snapshot.metadata.fromCache) {
-        setSyncStatus("Saved on this device · waiting for Firebase");
+        ready = false;
+        setSyncStatus("Waiting for Firebase connection…");
         return;
       }
       model.remote = new Map(snapshot.docs.map((entry) => [entry.id, entry.data()]));
+      for (const [id, record] of model.pending) {
+        if (model.remote.get(id)?.op === record.op) {
+          model.pending.delete(id);
+          model.imports.delete(id);
+        }
+      }
       if (!model.imported) {
-        migrateLocalRecords(model.data, model.remote, model.pending);
+        for (const id of migrateLocalRecords(model.data, model.remote, model.pending)) model.imports.add(id);
         model.imported = true;
       }
       ready = true;
       present();
-      flush();
+      if (mayWrite) flush();
+      else setSyncStatus("Firebase write failed · changes pending");
     }, () => {
       ready = false;
-      if (alive) setSyncStatus("Saved on this device · Firebase access unavailable");
+      if (alive) setSyncStatus("Firebase access unavailable");
     });
 
     return () => {
@@ -113,20 +159,21 @@ export default function usePlannerData(user) {
     const previous = modelRef.current;
     const nextData = { ...previous.data, ...patch };
     const pending = new Map(previous.pending);
-    for (const [id, value] of changedRecords(previous.data, nextData, new Map([...previous.remote, ...pending]))) pending.set(id, value);
-    try {
-      persist(key, { ...previous, data: nextData, pending });
-      previous.data = nextData;
-      previous.pending = pending;
-      setData(nextData);
-      setStorageError(false);
-      if (pending.size) setSyncStatus("Saved on this device · sync pending");
-      flushRef.current?.();
-      return true;
-    } catch {
-      setStorageError(true);
-      return false;
+    const imports = new Set(previous.imports);
+    for (const [id, value] of changedRecords(previous.data, nextData, new Map([...previous.remote, ...pending]))) {
+      pending.set(id, value);
+      imports.delete(id);
     }
+    const cacheAvailable = saveCache(key, { ...previous, data: nextData, pending, imports });
+    setStorageError(!cacheAvailable);
+    if (!cacheAvailable && addsPrivatePin(previous.data, patch.gyms)) return false;
+    previous.data = nextData;
+    previous.pending = pending;
+    previous.imports = imports;
+    setData(nextData);
+    if (pending.size) setSyncStatus("Waiting to sync with Firebase…");
+    flushRef.current?.();
+    return true;
   }
 
   function retrySync() {

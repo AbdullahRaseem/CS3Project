@@ -2,10 +2,17 @@ import { initialData, makeId } from "./planner.js";
 
 const listSections = Object.keys(initialData).filter((key) => Array.isArray(initialData[key]));
 
+function hidePrivateLocation(section, item) {
+  if ((section === "gyms" || section === "favoriteGyms") && item?.visibility === "Private") {
+    const value = { ...item };
+    delete value.location;
+    return value;
+  }
+  return item;
+}
+
 function cloudItem(section, item) {
-  const value = JSON.parse(JSON.stringify(item));
-  if (["gyms", "favoriteGyms"].includes(section) && value.visibility === "Private") delete value.location;
-  return value;
+  return JSON.parse(JSON.stringify(hidePrivateLocation(section, item)));
 }
 
 export function plannerRecords(data) {
@@ -46,12 +53,15 @@ export function migrateLocalRecords(local, remote, pending) {
   const defaults = plannerRecords(initialData);
   const fromBrowser = plannerRecords(local);
   const op = makeId();
+  const imported = [];
   for (const [id, record] of fromBrowser) {
     if (!remote.has(id) && !pending.has(id) &&
         JSON.stringify(defaults.get(id)?.item) !== JSON.stringify(record.item)) {
       pending.set(id, { ...record, op });
+      imported.push(id);
     }
   }
+  return imported;
 }
 
 export function materializePlanner(remote, pending, local) {
@@ -63,7 +73,8 @@ export function materializePlanner(remote, pending, local) {
     .map((gym) => [gym.id, gym.location]));
   for (const record of [...combined.values()].sort((a, b) => b.order - a.order)) {
     if (!record.item) continue;
-    const { section, item } = record;
+    const { section } = record;
+    const item = hidePrivateLocation(section, record.item);
     if (section === "selectedGym") data.selectedGym = item.value;
     else if (section === "preferences") data.preferences[item.key] = item.value;
     else if (listSections.includes(section)) {

@@ -11,7 +11,7 @@ import "./WorkoutFlow.css";
 
 const views = [["builder", "My workouts"], ["library", "Workout library"], ["plans", "Training plans"]];
 
-export default function Training({ data, update, gym, session, start, finish, cancel, focus, share, catalog, openCalendar, minimize }) {
+export default function Training({ data, update, gym, session, start, finish, cancel, focus, openPeople, postToActivity, postToGym, catalog, openCalendar, minimize }) {
   const [selection, setSelection] = useState({ page: "builder", revision: focus?.revision });
   const view = selection.revision === focus?.revision ? selection.page : "builder";
   const [planDraft, setPlanDraft] = useState(null);
@@ -150,7 +150,7 @@ export default function Training({ data, update, gym, session, start, finish, ca
     {view === "plans" && <TrainingPlans data={data} update={update} gym={gym} draft={planDraft} setDraft={setPlanDraft} start={start} catalog={catalog} />}
     <div hidden={view !== "builder"}>
     <RoutineShelf data={data} update={update} catalog={catalog} gym={gym} start={start} edit={edit}
-      addToPlan={addToPlan} share={share} notify={setMessage} generate={openGenerator}
+      addToPlan={addToPlan} openPeople={openPeople} postToActivity={postToActivity} postToGym={postToGym} notify={setMessage} generate={openGenerator}
       create={(folderId) => edit({ ...newRoutine(), gym: gym.id, folderId })} />
     <section id="routine-generator" className="panel" hidden={!showGenerator}>
       <div className="routine-shelf-heading"><h2>Build a routine</h2>

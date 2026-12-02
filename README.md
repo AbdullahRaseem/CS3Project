@@ -16,9 +16,29 @@ Tap an exercise name in the logger to view its form positions and instructions. 
 
 [Exercise data by RepDB (repdb.co)](https://repdb.co/), used in-app under the [RepDB data license](https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md). The expanded catalog is based on a pinned RepDB revision. Illustrations load over HTTPS, and text instructions remain available if an image fails. Additional movements and form photos come from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) under the [Unlicense](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md). GymFit also includes machine-specific guides with written steps and links to related illustrated exercises. Custom exercises can include your own form notes.
 
+## Sharing, people, and food diary
+
+Use **Workouts → Options** to send a saved workout to a friend or open the gym community composer with the workout attached. Shared routines include the exercises and set targets. The owner’s location settings and workout history stay private. Use **Add to My workouts** to copy a shared routine.
+
+In **People → Friend links**, set a nickname, generate a link, and copy it to send to someone you know. The recipient signs in and can follow you from the invite. Follow them back to appear in each other’s **Friends** lists and unlock direct messages and workout shares. A link expires after seven days. Replacing or turning off a link makes the old one unusable. Generate links from your published site to share them with other people. Contact codes also work.
+
+Open **People → Messages** or **More → Messages** to search for a friend or reopen a conversation. Blocking stops new messages, direct workout shares, and follows in both directions.
+
+Open **Activity** to read recent posts from mutual friends. **New post** shares a caption, a saved workout, or both with those friends. A shared workout can be saved as a separate copy. Access ends when either friend unfollows or blocks the other. Activity posts are separate from your private workout history and from public gym posts.
+
+Open **Communities** to choose a public gym and see its General feed or named groups. **Open on map** jumps back to that location. You can post an update, share a saved workout or recipe, or share a one-day meal plan. A shared meal plan is a copy of the meal ideas you wrote. It contains no diary entries or history, and saving a copy does not log meals.
+
+Use **Upload a photo** to attach a JPG, PNG, or WebP up to 10 MB. GymFit resizes it and saves it with the post. URLs in older posts still open as links. Shared workouts show each exercise’s set and rep or time targets. Shared meals show the protein, carbohydrate, and fat amounts provided by the author or available on saved ingredient labels.
+
+Open **Communities → Chat** for the selected gym and group. The chat shows the latest 50 messages and is available to people on that gym’s member list. Join from **Members**.
+
+At a public gym, choose **Join member list** to display a nickname to other members who joined that same gym. Leaving removes the listing. Joining has no attendance or live-location feature. Existing public gym posts are visible to signed-in members.
+
+**Food diary** on Home opens the meal log. It groups entries into breakfast, lunch, dinner, and snacks. Older entries are kept under **Other entries**.
+
 ## Data and privacy
 
-GymFit saves routines, plans, exercise definitions, completed workouts, calendar entries, tasks, goals, nutrition logs, recipes, saved food labels, gym settings, and favorites under `users/{uid}/plannerRecords`. Profile and account setup continue to use Firebase Auth and the existing user profile document. The app caches changes and retries them after a connection returns. Its first successful sync imports local records that have no corresponding cloud record. Check **Profile** for sync status. Private gym coordinates stay on the device where they were entered.
+GymFit saves routines, plans, exercise definitions, completed workouts, calendar entries, tasks, goals, nutrition logs, recipes, meal plans, saved food labels, gym settings, and favorites under `users/{uid}/plannerRecords`. Profile and account setup continue to use Firebase Auth and the existing user profile document. The app caches changes and retries them after a connection returns. Its first successful sync imports local records that have no corresponding cloud record. Check **Profile** for sync status. Private gym coordinates stay on the device where they were entered.
 
 Shared gym locations, communities, routine and recipe posts, leaderboards, followers, and direct messages use separate Firestore collections with their own access rules. Only post public gym locations in the shared directory. The map uses online OpenStreetMap tiles. Worldwide discovery lets users search by place or gym name through [Photon](https://github.com/komoot/photon), or search the visible map at city scale. Results depend on OpenStreetMap coverage and provider availability. For higher traffic, point `VITE_GYM_PHOTON_URL` to your own Photon endpoint. You can set `VITE_GYM_OVERPASS_URL` to use an Overpass interpreter for area searches with Photon as fallback. Configure `VITE_GYM_TILE_URL` with `VITE_GYM_TILE_ATTRIBUTION` when changing tile providers.
 

@@ -9,7 +9,7 @@ export const defaultGyms = [
 export { workoutPresets as starterRoutines } from "./workoutPresets.js";
 export const initialData = {
   gyms: defaultGyms, selectedGym: "lakeway", favoriteGyms: [], routines: [], routineFolders: [], customExercises: [], trainingPlans: [], history: [], goals: [], tasks: [],
-  meals: [], recipes: [], scheduled: [], foods: [], preferences: { calories: 2000, experience: "Beginner", goal: "General fitness", duration: 45 },
+  meals: [], recipes: [], mealPlans: [], scheduled: [], foods: [], preferences: { calories: 2000, experience: "Beginner", goal: "General fitness", duration: 45 },
 };
 export const makeId = () => crypto.randomUUID();
 export const newRoutine = () => ({ id: makeId(), name: "", exercises: [], sets: 3, reps: 10, rest: 60, gym: "" });

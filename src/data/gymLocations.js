@@ -20,6 +20,22 @@ export function mergeGymLocations(saved, directory) {
   return [...locations, ...publicGyms.values()];
 }
 
+export function compactGymAddress(gym) {
+  if (gym?.visibility !== "Public") return "";
+  const address = gym.id === "lakeway" ? lakeway.address : gym.address;
+  if (!address) return "";
+  const parts = address.split(",").flatMap((value, index) => {
+    const part = value.trim()
+      .replace(/\s+(?:suite|ste\.?|unit|apt\.?|floor|level)\s+[\p{L}\p{N}-]+$/iu, "")
+      .replace(/^([A-Z]{2})\s+\d{5}(?:-\d{4})?$/, "$1");
+    if (!part || /^(?:suite|ste\.?|unit|apt\.?|floor|level)\s+/i.test(part) ||
+        (index > 0 && /^\d{4,6}(?:-\d{4})?$/.test(part))) return [];
+    return [part];
+  });
+  const distinct = [...new Map(parts.map((part) => [part.toLocaleLowerCase(), part])).values()];
+  return (distinct.length > 3 ? [distinct[0], distinct[1], distinct.at(-1)] : distinct).join(", ");
+}
+
 export function directionsUrl(gym) {
   if (gym.visibility !== "Public") return null;
   const destination = gym.id === "lakeway" ? lakeway.address

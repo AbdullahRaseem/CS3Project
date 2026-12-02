@@ -5,8 +5,8 @@ const height = 238;
 const athlete = "#bcecff";
 const active = "#fde1a4";
 const frame = "#7483a6";
-const moving = "#b6a9e7";
-const ground = "#4b5071";
+const moving = "#98b8eb";
+const ground = "#435f7d";
 
 function segment(ctx, points, color, weight = 6) {
   if (!points.length) return;
@@ -212,8 +212,8 @@ export default function MachineFormDiagram({ exerciseId, end, label }) {
     if (!ctx || !draw) return;
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     const background = ctx.createLinearGradient(0, 0, width, height);
-    background.addColorStop(0, "#1b203a");
-    background.addColorStop(1, "#242944");
+    background.addColorStop(0, "#101f35");
+    background.addColorStop(1, "#172e49");
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, width, height);
     segment(ctx, [[24, 223], [264, 223]], ground, 2);

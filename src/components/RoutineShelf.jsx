@@ -2,7 +2,7 @@ import { useState } from "react";
 import { makeId } from "../data/planner";
 import { exerciseTarget } from "../data/workoutPlans";
 
-export default function RoutineShelf({ data, update, catalog, gym, start, edit, addToPlan, share, notify, create, generate }) {
+export default function RoutineShelf({ data, update, catalog, gym, start, edit, addToPlan, openPeople, postToActivity, postToGym, notify, create, generate }) {
   const [folderId, setFolderId] = useState("");
   const [editingFolder, setEditingFolder] = useState(null);
   const [query, setQuery] = useState("");
@@ -69,6 +69,7 @@ export default function RoutineShelf({ data, update, catalog, gym, start, edit, 
         return <article className="routine-card" key={routine.id}>
           <h3>{routine.name}</h3>
           <p>{names.length} {names.length === 1 ? "exercise" : "exercises"} · {total} {total === 1 ? "set" : "sets"}{routine.gym && place ? " · " + place.name : ""}</p>
+          {routine.description && <p>{routine.description}</p>}
           <ul className="routine-preview" aria-label="Exercise preview">
             {names.slice(0, 3).map((name, index) => <li key={routine.exercises[index]}>{name}</li>)}
             {names.length > 3 && <li>+{names.length - 3} more</li>}
@@ -80,13 +81,9 @@ export default function RoutineShelf({ data, update, catalog, gym, start, edit, 
               <div className="actions">
                 <button type="button" className="secondary" onClick={() => edit(routine)}>Edit</button>
                 <button type="button" className="secondary" onClick={() => addToPlan(routine)}>Add to plan</button>
-                {place?.visibility === "Public" && <button type="button" className="secondary" onClick={() => {
-                  if (routine.exercises.some((id) => catalog[id]?.custom)) {
-                    notify("Custom exercises are private to your account. Share a routine that uses the built-in catalog.");
-                    return;
-                  }
-                  share("routine", routine, place.id).then(() => notify("Routine shared to the gym feed.")).catch((error) => notify(error.message));
-                }}>Share to gym</button>}
+                <button type="button" className="secondary" onClick={() => openPeople(null, routine.id)}>Send to a friend</button>
+                <button type="button" className="secondary" onClick={() => postToActivity(routine)}>Post to friends</button>
+                <button type="button" className="secondary" onClick={() => postToGym(routine)}>Post to a gym</button>
                 <button type="button" className="secondary" onClick={() => {
                   if (window.confirm("Remove this saved routine and its standalone calendar entries?")) {
                     update({ routines: data.routines.filter((item) => item.id !== routine.id), scheduled: data.scheduled.filter((item) => item.routine !== routine.id) });
