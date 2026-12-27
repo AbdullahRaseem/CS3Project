@@ -369,3 +369,12 @@
 .coach-recovery meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: 99px; background: var(--gym-secondary); }
 .coach-recovery meter::-webkit-meter-optimum-value { border-radius: 99px; background: var(--gym-accent); }
 .coach-recovery meter::-moz-meter-bar { border-radius: 99px; background: var(--gym-accent); }
+.coach-ask { width: 100%; margin-top: 10px; }
+.coach-context { max-height: 40svh; overflow: auto; margin: 8px 0 0; padding: 12px; border-radius: 14px; background: var(--gym-field); font: inherit; font-size: 0.84rem; white-space: pre-wrap; }
+.coach-starters { display: grid; gap: 8px; }
+.coach-messages { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 0; }
+.coach-messages li { align-self: flex-start; max-width: 90%; padding: 10px 14px; border-radius: 20px; background: rgb(146 188 255 / 13%); white-space: pre-wrap; overflow-wrap: anywhere; }
+.coach-messages .is-mine { align-self: flex-end; background: linear-gradient(180deg, #3b86ea, #2a6fd2); color: #fff; }
+.coach-compose { flex: 1; display: flex; align-items: flex-end; gap: 8px; }
+.planner .coach-compose textarea { flex: 1; min-height: 44px; max-height: 120px; padding: 10px 15px; border-radius: 22px; field-sizing: content; resize: none; }
+.planner .coach-compose .icon-button { flex: none; min-height: 44px; border-radius: 50%; }

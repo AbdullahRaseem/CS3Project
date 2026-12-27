@@ -45,6 +45,15 @@ Tap an exercise name in the logger to view its form positions and instructions. 
 
 The **Coach** card on Home suggests a workout from your history, gym equipment, and generator preferences. **Details** shows muscle recovery, lifts that stopped improving, and next targets. The logger shows a target for each exercise you have done before. This is a fixed set of training rules in `src/data/coach.js`, not an AI model. It runs on the device and sends nothing.
 
+### AI chat
+
+**Ask the AI coach** on the same card opens a chat with Google Gemini through Firebase AI Logic (`src/data/aiCoach.js`). The button appears only when `VITE_RECAPTCHA_SITE_KEY` is set.
+
+- **What is sent:** the member's questions and a summary built in `src/data/coachContext.js`: goal, experience, workout length, equipment, up to eight recent workouts, recovery, and targets. Names, email, messages, food, notes, gym name, exact dates, and custom exercises are left out. Members see the summary and agree before the first chat. GymFit doesn't save the chat.
+- **Limits:** this uses Gemini's free tier. Google may use what is sent to improve its products, and people may review it. Users must be 18 or older and outside the EEA, Switzerland, and the UK. When the free quota runs out, the chat says so.
+- **Setup:** in Firebase, open **AI Logic**, choose **Gemini Developer API**, and leave AI monitoring off. Create a score-based web key in Google Cloud under **Fraud Defense** (formerly reCAPTCHA Enterprise), register it for the web app under **App Check > Apps**, and set it as `VITE_RECAPTCHA_SITE_KEY`. The site key is public. App Check is enforced for AI Logic only.
+- **Domains:** the current key allows `localhost`, which covers local development and the native web views. Add your domain to the key before publishing the website.
+
 ## Camera
 
 - **Food barcodes.** In the food picker, choose **Scan**. You can also type the number or use a photo. GymFit reads the barcode on the device with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), then sends only the barcode number to [Open Food Facts](https://world.openfoodfacts.org) (Open Database License). Volunteers write that data, so check it against the package.

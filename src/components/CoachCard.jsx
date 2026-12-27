@@ -1,16 +1,20 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import { coachNotes, muscleRecovery, nextTarget, suggestWorkout } from "../data/coach";
 import { exerciseUnit, makeId } from "../data/planner";
 import { ExerciseStack } from "./ExerciseVisual";
 import Sheet from "./Sheet";
 
+const CoachChat = lazy(() => import("./CoachChat"));
+const chatReady = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
+
 function targetText(target, unit) {
   return (target.weight ? `${target.weight} lb × ` : "") + target.amount + (unit === "Reps" ? target.weight ? "" : " reps" : " s");
 }
 
-export default function CoachCard({ data, gym, catalog, busy, start }) {
+export default function CoachCard({ uid, data, gym, catalog, busy, start }) {
   const [open, setOpen] = useState(false);
+  const [chatting, setChatting] = useState(false);
   const { history, preferences } = data;
   const advice = useMemo(() => suggestWorkout({ history, gym, preferences, catalog }), [history, gym, preferences, catalog]);
 
@@ -31,6 +35,8 @@ export default function CoachCard({ data, gym, catalog, busy, start }) {
       </div>
       {advice?.routine && <button type="button" className="dashboard-quiet" disabled={busy} onClick={begin} aria-label={"Start " + advice.routine.name}>Start</button>}
     </div>
+    {chatReady && <button type="button" className="dashboard-quiet coach-ask" onClick={() => setChatting(true)}>Ask the AI coach</button>}
+    {chatting && <Suspense fallback={null}><CoachChat uid={uid} data={data} gym={gym} onClose={() => setChatting(false)} /></Suspense>}
     {open && <CoachSheet data={data} catalog={catalog} advice={advice} busy={busy} begin={begin} onClose={() => setOpen(false)} />}
   </section>;
 }

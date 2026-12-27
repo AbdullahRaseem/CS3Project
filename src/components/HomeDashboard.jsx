@@ -70,7 +70,7 @@ export default function HomeDashboard({ user, data, catalog, today, displayName,
     <DayWorkout day={day} today={today} session={session} schedule={schedule} logged={data.history.filter((item) => item.day === day)}
       catalog={catalog} navigate={navigate} start={start} startEmpty={startEmpty} />
 
-    <CoachCard data={data} gym={gym} catalog={catalog} busy={Boolean(session)} start={start} />
+    <CoachCard uid={user.uid} data={data} gym={gym} catalog={catalog} busy={Boolean(session)} start={start} />
 
     <section className="dashboard-section" aria-labelledby="dashboard-routines-title">
       <div className="dashboard-section-heading">
