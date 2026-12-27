@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import AddRounded from "@mui/icons-material/AddRounded";
-import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import CalendarTodayOutlined from "@mui/icons-material/CalendarTodayOutlined";
+import CloseRounded from "@mui/icons-material/CloseRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import EventNoteOutlined from "@mui/icons-material/EventNoteOutlined";
 import CoffeeOutlined from "@mui/icons-material/CoffeeOutlined";
 import LunchDiningOutlined from "@mui/icons-material/LunchDiningOutlined";
-import RestaurantRounded from "@mui/icons-material/RestaurantRounded";
 import RamenDiningOutlined from "@mui/icons-material/RamenDiningOutlined";
 import SpaOutlined from "@mui/icons-material/SpaOutlined";
 import { starterFoods } from "../data/foods";
-import { macroLabels, mealPlanLimits, mealPlanMeals, mealPlanPayload, recipeMacros } from "../data/mealPlans";
+import { diaryFields, diaryTotals, macroLabels, mealPlanLimits, mealPlanMeals, mealPlanPayload, recipeMacros } from "../data/mealPlans";
 import { localDay, makeId } from "../data/planner";
 import "./Nutrition.css";
 
@@ -45,7 +44,9 @@ function shiftDate(day, amount) {
 }
 
 function recipeFood(recipe) {
-  return { ...recipeMacros(recipe), name: recipe.name, serving: "1 prepared batch" };
+  const calories = recipe.ingredients.every((item) => hasValue(item.calories))
+    ? { calories: recipe.ingredients.reduce((sum, item) => sum + item.calories * (item.servings ?? 1), 0) } : {};
+  return { ...calories, ...recipeMacros(recipe), name: recipe.name, serving: "1 prepared batch" };
 }
 
 function foodSubtitle(food) {
@@ -58,30 +59,20 @@ function entrySubtitle(food) {
   return [food.brand === "Generic" ? "" : food.brand, serving && (quantity === 1 ? serving : `${formatAmount(quantity)} × ${serving}`)].filter(Boolean).join(" · ");
 }
 
-export function NutritionHome({ data, today, onOpen }) {
-  const entries = entriesForDay(data.meals, today);
-  const filledGroups = mealGroups.filter(([name]) => entries.some(({ meal }) => meal === name)).map(([name]) => name);
-  if (entries.some(({ meal }) => !mealNames.has(meal))) filledGroups.push("Other entries");
-  return <section className="nutrition-home" aria-labelledby="nutrition-home-title">
-    <div className="nutrition-home-content">
-      <span className="nutrition-home-icon" aria-hidden="true"><RestaurantRounded /></span>
-      <div>
-        <h2 id="nutrition-home-title">Food diary</h2>
-        <p>{filledGroups.length ? filledGroups.join(" · ") : "Log breakfast, lunch, dinner, or snacks."}</p>
-      </div>
-    </div>
-    <button className="nutrition-home-button" type="button" onClick={onOpen}>
-      {entries.length ? "View today’s diary" : "Log food"}<ArrowForwardRounded aria-hidden="true" />
-    </button>
+function DayTotals({ entries }) {
+  const totals = diaryTotals(entries);
+  return <section className="panel nutrition-totals" aria-label="Totals for this day">
+    <dl>{diaryFields.map(([key, label, unit]) => <div key={key}><dt>{label}</dt><dd>{formatAmount(Math.round(totals[key]))} <small>{unit}</small></dd></div>)}</dl>
+    {totals.unlabeled > 0 && <p>{totals.unlabeled} {totals.unlabeled === 1 ? "entry is" : "entries are"} missing some label values, so the real total is higher.</p>}
   </section>;
 }
 
 function LabelDetails({ food, title = "Nutrition label per listed serving" }) {
-  const values = macroLabels.filter(([key]) => hasValue(food[key]));
+  const values = diaryFields.filter(([key]) => hasValue(food[key]));
   if (!values.length) return null;
   return <details className="nutrition-label-details">
     <summary>{title}</summary>
-    <dl>{values.map(([key, name]) => <div key={key}><dt>{name}</dt><dd>{formatAmount(food[key])} g</dd></div>)}</dl>
+    <dl>{values.map(([key, name, unit]) => <div key={key}><dt>{name}</dt><dd>{formatAmount(food[key])} {unit}</dd></div>)}</dl>
   </details>;
 }
 
@@ -100,7 +91,7 @@ function EntryRow({ entry, remove }) {
   const subtitle = entrySubtitle(entry);
   return <li className="nutrition-entry">
     <div><strong>{entry.name}</strong>{subtitle && <small>{subtitle}</small>}<LabelDetails food={entry} /></div>
-    <button type="button" className="secondary" aria-label={`Remove ${entry.name} from food diary`} onClick={() => remove(entry.id)}>Remove</button>
+    <button type="button" className="ghost" aria-label={`Remove ${entry.name} from food diary`} onClick={() => remove(entry.id)}>Remove</button>
   </li>;
 }
 
@@ -114,7 +105,7 @@ function FoodLabelForm({ onAdd, quick = false }) {
     const brand = fields.get("brand").trim();
     const serving = fields.get("serving").trim();
     const food = { name, ...(brand ? { brand } : {}), ...(serving ? { serving } : {}) };
-    for (const [key] of macroLabels) {
+    for (const [key] of diaryFields) {
       const value = fields.get(key);
       if (typeof value === "string" && value !== "" && hasValue(Number(value))) food[key] = Number(value);
     }
@@ -128,9 +119,9 @@ function FoodLabelForm({ onAdd, quick = false }) {
       <label>Serving description (optional)<input name="serving" maxLength={80} placeholder="E.g. one bowl" /></label>
     </div>
     <details className="nutrition-label-details">
-      <summary>Add nutrition label details</summary>
-      <div className="planner-fields">{macroLabels.map(([key, label]) => <label key={key}>
-        {label} per listed serving (g)<input name={key} type="number" min="0" max="10000" step="any" />
+      <summary>Add calories and macros per serving</summary>
+      <div className="planner-fields">{diaryFields.map(([key, label, unit]) => <label key={key}>
+        {label} ({unit})<input name={key} type="number" inputMode="decimal" min="0" max="10000" step="any" />
       </label>)}</div>
     </details>
     {quick && <label className="check"><input name="keep" type="checkbox" />Save to My foods for next time</label>}
@@ -146,7 +137,6 @@ function DiaryPicker({ meal, foods, recipes, onLog, onClose }) {
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
-    element.querySelector('input[type="search"]')?.focus();
     return () => element.close();
   }, []);
 
@@ -166,7 +156,7 @@ function DiaryPicker({ meal, foods, recipes, onLog, onClose }) {
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <header className="gymfit-dialog-header">
       <h2 id="nutrition-dialog-title">Add to {meal.toLowerCase()}</h2>
-      <button type="button" className="secondary" onClick={onClose}>Close</button>
+      <button type="button" className="secondary icon-button" aria-label="Close" onClick={onClose}><CloseRounded aria-hidden="true" /></button>
     </header>
     <div className="gymfit-dialog-body">
       <div className="nutrition-tabs" role="group" aria-label="Food sources">
@@ -360,25 +350,22 @@ export default function Nutrition({ data, update, today, shareToCommunity }) {
   }
 
   return <main className="nutrition-page">
-    <header className="nutrition-heading"><span className="nutrition-home-icon" aria-hidden="true"><RestaurantRounded /></span>
-      <div><h1>Food diary</h1><p>Log meals, save recipes, and put meal ideas together.</p></div>
-    </header>
-    <nav className="nutrition-tabs" aria-label="Food diary sections">
-      {["Diary", "My foods", "Recipes", "Meal plans"].map((option) => <button type="button" aria-pressed={option === view} className="secondary"
+    <h1>Food diary</h1>
+    <nav className="tab-row" aria-label="Food diary sections">
+      {["Diary", "My foods", "Recipes", "Meal plans"].map((option) => <button type="button" aria-pressed={option === view}
         key={option} onClick={() => { setView(option); setStatus(""); }}>{option}</button>)}
     </nav>
     <p role="status" className="nutrition-status">{status}</p>
 
     {view === "Diary" && <>
       <section className="panel nutrition-datebar" aria-label="Diary date">
-        <button type="button" className="secondary" aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))}><ChevronLeftRounded aria-hidden="true" /></button>
-        <div>
-          <p><CalendarTodayOutlined aria-hidden="true" />{day === today ? "Today" : displayDate.format(new Date(day + "T12:00:00"))}</p>
-          <label>Choose date<input type="date" value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} /></label>
-        </div>
-        <button type="button" className="secondary" aria-label="Next day" onClick={() => setDay(shiftDate(day, 1))}><ChevronRightRounded aria-hidden="true" /></button>
+        <button type="button" className="ghost icon-button" aria-label="Previous day" onClick={() => setDay(shiftDate(day, -1))}><ChevronLeftRounded aria-hidden="true" /></button>
+        <label className="nutrition-date"><CalendarTodayOutlined aria-hidden="true" /><strong>{day === today ? "Today" : displayDate.format(new Date(day + "T12:00:00"))}</strong>
+          <input type="date" value={day} aria-label="Choose date" onClick={(event) => event.currentTarget.showPicker?.()} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} /></label>
+        <button type="button" className="ghost icon-button" aria-label="Next day" onClick={() => setDay(shiftDate(day, 1))}><ChevronRightRounded aria-hidden="true" /></button>
         {day !== today && <button type="button" className="secondary nutrition-today" onClick={() => setDay(today)}>Back to today</button>}
       </section>
+      <DayTotals entries={dayEntries} />
 
       <div className="nutrition-meal-grid">
         {mealGroups.map(([name, Icon]) => {

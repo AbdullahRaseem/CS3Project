@@ -1,33 +1,32 @@
 import { useState } from "react";
-import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
-import CalendarTodayOutlined from "@mui/icons-material/CalendarTodayOutlined";
+import BoltRounded from "@mui/icons-material/BoltRounded";
 import CheckRounded from "@mui/icons-material/CheckRounded";
-import DynamicFeedRounded from "@mui/icons-material/DynamicFeedRounded";
-import FitnessCenterRounded from "@mui/icons-material/FitnessCenterRounded";
-import InsightsRounded from "@mui/icons-material/InsightsRounded";
-import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
+import GroupsRounded from "@mui/icons-material/GroupsRounded";
 import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
-import { dateLabel, localDay, starterRoutines } from "../data/planner";
-import { NutritionHome } from "./Nutrition";
+import { dateLabel, localDay, starterRoutines, volume } from "../data/planner";
+import { diaryFields, diaryTotals } from "../data/mealPlans";
+import { useFriendActivity } from "../data/friendActivity";
+import { useConnections } from "../data/social";
+import { weekOf } from "../data/training";
+import { workoutMetadata } from "../data/workoutPlans";
+import { Elapsed } from "./Timers";
+import { ExerciseStack } from "./ExerciseVisual";
 
 const muscles = ["Chest", "Back", "Legs", "Shoulders", "Biceps", "Triceps", "Abs"];
 const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-const monthYear = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+const longDay = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+const plural = (count, word, many = word + "s") => `${count} ${count === 1 ? word : many}`;
 
-function weekOf(day) {
-  const first = new Date(day + "T12:00:00");
-  first.setDate(first.getDate() - (first.getDay() + 6) % 7);
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(first);
-    date.setDate(first.getDate() + index);
-    return date;
-  });
+function greeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function HomeDashboard({ data, today, displayName, gym, gyms, session, navigate, start, startEmpty, openWorkout, selectGym }) {
+export default function HomeDashboard({ user, data, catalog, today, displayName, gym, gyms, session, navigate, start, startEmpty, openWorkout, selectGym }) {
   const [selectedDay, setSelectedDay] = useState(null);
+  const [friendsOpen, setFriendsOpen] = useState(false);
   const day = selectedDay ?? today;
   const week = weekOf(day);
   const routines = new Map([...starterRoutines, ...data.routines].map((routine) => [routine.id, routine]));
@@ -38,40 +37,16 @@ export default function HomeDashboard({ data, today, displayName, gym, gyms, ses
   const loggedDays = new Set(data.history.map((item) => item.day));
   const plannedDays = new Set(schedule.map((item) => item.day));
   const weekDays = week.map(localDay);
-  const trainingDays = weekDays.filter((date) => loggedDays.has(date)).length;
-  const dayWorkouts = schedule.filter((item) => item.day === day);
-  const planned = dayWorkouts[0];
-  const plannedToday = schedule.find((item) => item.day === today);
-  const logged = data.history.filter((item) => item.day === day);
-  const next = day === today && !planned
-    ? schedule.filter((item) => item.day > today).toSorted((a, b) => a.day.localeCompare(b.day))[0]
-    : null;
-
-  const title = planned?.workout.name ?? (logged.length ? "Workout logged" : "Schedule a workout");
-  const description = planned
-    ? [planned.planName, planned.workout.exercises.length + " exercises", dayWorkouts.length > 1 ? `${dayWorkouts.length} workouts planned` : ""].filter(Boolean).join(" · ")
-    : logged.length ? logged.map((item) => item.name).join(" · ") : "Pick a routine and give your next session a spot on the calendar.";
-
-  function startFromHome() {
-    if (session) navigate("Workouts");
-    else if (plannedToday) start(plannedToday.workout, plannedToday.id);
-    else startEmpty();
-  }
+  const weekEntries = data.history.filter((item) => weekDays.includes(item.day));
+  const meals = data.meals.filter((entry) => entry.day === today);
+  const totals = diaryTotals(meals);
+  const last = data.history[0];
 
   return <main className="gym-dashboard">
-    <section className="dashboard-overview" aria-labelledby="dashboard-title">
-      <div className="dashboard-overview-heading">
-        <div className="dashboard-identity">
-          <span className="dashboard-brand-icon"><FitnessCenterRounded aria-hidden="true" /></span>
-          <div><p>GymFit Planner</p><h1 id="dashboard-title">Hi, {displayName}</h1></div>
-        </div>
-        <button type="button" className="dashboard-calendar-link" aria-label="Open calendar" onClick={() => navigate("Calendar", day)}>
-          <CalendarTodayOutlined aria-hidden="true" /><span>Calendar</span>
-        </button>
-      </div>
-      <div className="dashboard-week-heading">
-        <h2>{monthYear.format(new Date(day + "T12:00:00"))}</h2>
-        <span>{trainingDays} {trainingDays === 1 ? "training day" : "training days"}</span>
+    <section aria-labelledby="dashboard-title">
+      <div className="dashboard-greeting">
+        <p>{longDay.format(new Date(today + "T12:00:00"))}</p>
+        <h1 id="dashboard-title">{greeting()}, {displayName}</h1>
       </div>
       <div className="dashboard-week" role="group" aria-label="Training week">
         {week.map((date, index) => {
@@ -80,7 +55,7 @@ export default function HomeDashboard({ data, today, displayName, gym, gyms, ses
           const scheduled = plannedDays.has(key);
           const state = [key === today ? "Today" : "", logged ? "Workout logged" : "", scheduled ? "Workout scheduled" : ""].filter(Boolean);
           return <button type="button" key={key} aria-pressed={day === key} aria-current={today === key ? "date" : undefined}
-            aria-label={[fullDate.format(date), ...state].join(", ")} onClick={() => setSelectedDay(key)}>
+            aria-label={[fullDate.format(date), ...state].join(", ")} onClick={() => setSelectedDay(key === today ? null : key)}>
             <span>{weekday.format(date)}</span>
             <strong>{date.getDate()}</strong>
             <span className="dashboard-day-status" aria-hidden="true">
@@ -89,76 +64,138 @@ export default function HomeDashboard({ data, today, displayName, gym, gyms, ses
           </button>;
         })}
       </div>
-      {day !== today && <button type="button" className="dashboard-text-button" onClick={() => setSelectedDay(null)}>Back to today</button>}
+    </section>
+
+    <DayWorkout day={day} today={today} session={session} schedule={schedule} logged={data.history.filter((item) => item.day === day)}
+      catalog={catalog} navigate={navigate} start={start} startEmpty={startEmpty} />
+
+    <section className="dashboard-section" aria-labelledby="dashboard-routines-title">
+      <div className="dashboard-section-heading">
+        <h2 id="dashboard-routines-title">{data.routines.length ? "Your routines" : "Start with a routine"}</h2>
+        <button type="button" className="dashboard-link" onClick={() => navigate("Workouts")}>See all</button>
+      </div>
+      <div className="dashboard-routines">
+        {(data.routines.length ? data.routines : starterRoutines).slice(0, 6).map((routine) =>
+          <button type="button" className="dashboard-routine" key={routine.id} disabled={Boolean(session)} onClick={() => start(routine)} aria-label={"Start " + routine.name}>
+            <ExerciseStack ids={routine.exercises} catalog={catalog} />
+            <strong>{routine.name}</strong>
+            <small>{plural(routine.exercises.length, "exercise")} · ~{workoutMetadata(routine).minutes} min</small>
+          </button>)}
+      </div>
     </section>
 
     <div className="dashboard-columns">
-      <section aria-labelledby="dashboard-session-title">
-        <h2 id="dashboard-session-title" className="dashboard-section-title">{day === today ? "Today’s workout" : `Workout for ${dateLabel(day)}`}</h2>
-        <div className="dashboard-workout">
-          <div className="dashboard-workout-content">
-            <div className="dashboard-workout-copy" aria-live="polite">
-              <h3>{title}</h3>
-              <p>{description}</p>
-            </div>
-            <span className="dashboard-workout-icon" aria-hidden="true">
-              {planned ? <FitnessCenterRounded /> : logged.length ? <CheckRounded /> : <CalendarTodayOutlined />}
-            </span>
+      <section className="dashboard-section" aria-labelledby="dashboard-progress-title">
+        <div className="dashboard-section-heading"><h2 id="dashboard-progress-title">{weekDays.includes(today) ? "This week" : "Week of " + dateLabel(weekDays[0])}</h2>
+          <button type="button" className="dashboard-link" onClick={() => navigate("Progress")}>Progress</button></div>
+        <div className="dashboard-card">
+          <dl className="dashboard-figures">
+            <div><dt>Workouts</dt><dd>{weekEntries.length}</dd></div>
+            <div><dt>Sets</dt><dd>{weekEntries.reduce((sum, item) => sum + item.sets.length, 0)}</dd></div>
+            <div><dt>Volume</dt><dd>{Math.round(weekEntries.reduce((sum, item) => sum + volume(item.sets), 0)).toLocaleString()} <small>lb</small></dd></div>
+          </dl>
+          <p>{last ? `Last workout: ${last.name}, ${dateLabel(last.day)}` : "Your totals appear after your first workout."}</p>
+        </div>
+      </section>
+
+      <section className="dashboard-section" aria-labelledby="dashboard-food-title">
+        <div className="dashboard-section-heading"><h2 id="dashboard-food-title">Food diary</h2>
+          <button type="button" className="dashboard-link" onClick={() => navigate("Nutrition")}>{meals.length ? "Open diary" : "Log food"}</button></div>
+        <div className="dashboard-card">
+          <dl className="dashboard-figures is-four">
+            {diaryFields.map(([key, label, unit]) => <div key={key}><dt>{label}</dt><dd>{Math.round(totals[key]).toLocaleString()} <small>{unit}</small></dd></div>)}
+          </dl>
+          <p>{!meals.length ? "Nothing logged today." : totals.unlabeled
+            ? `${plural(meals.length, "entry", "entries")} today, ${totals.unlabeled} without full label values.`
+            : `${plural(meals.length, "entry", "entries")} today.`}</p>
+        </div>
+      </section>
+    </div>
+
+    <section aria-label="More on Home">
+      <details className="dashboard-card dashboard-more" onToggle={(event) => setFriendsOpen(event.currentTarget.open)}>
+        <summary><GroupsRounded aria-hidden="true" />Friend activity</summary>
+        {friendsOpen && <FriendPreview user={user} navigate={navigate} />}
+      </details>
+      <details className="dashboard-card dashboard-more">
+        <summary><PlaceOutlined aria-hidden="true" />Training at<small>{gym.name}</small></summary>
+        <div className="dashboard-more-body planner">
+          <label>Training location
+            <select value={gym.id} onChange={(event) => selectGym(event.target.value)}>
+              {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select></label>
+          <div className="actions"><button type="button" className="secondary" onClick={() => navigate("Gyms")}>Find gyms</button></div>
+          <p>Generate a workout for a muscle group</p>
+          <div className="actions">
+            {muscles.map((muscle) => <button type="button" className="secondary" key={muscle} onClick={() => openWorkout(muscle)}>{muscle}</button>)}
           </div>
-          <button type="button" className="dashboard-card-button" onClick={() => navigate(!planned && logged.length ? "Progress" : "Calendar", day)}>
-            {planned ? "View schedule" : logged.length ? "View progress" : "Open workout schedule"}<ArrowForwardRounded aria-hidden="true" />
-          </button>
-          {next && <button type="button" className="dashboard-text-button" onClick={() => setSelectedDay(next.day)}>
-            Next up {dateLabel(next.day)} · {next.workout.name}
-          </button>}
         </div>
-      </section>
-
-      <section aria-labelledby="dashboard-tools-title">
-        <h2 id="dashboard-tools-title" className="dashboard-section-title">Training tools</h2>
-        <div className="dashboard-tool-list">
-          <button type="button" className="dashboard-tool" onClick={() => navigate("Exercises")}>
-            <span className="dashboard-tool-icon"><MenuBookRounded aria-hidden="true" /></span>
-            <strong>Exercise library</strong><ArrowForwardRounded aria-hidden="true" />
-          </button>
-          <button type="button" className="dashboard-tool" onClick={() => navigate("Progress")}>
-            <span className="dashboard-tool-icon"><InsightsRounded aria-hidden="true" /></span>
-            <strong>Training progress</strong><ArrowForwardRounded aria-hidden="true" />
-          </button>
-          <button type="button" className="dashboard-tool" onClick={() => navigate("Activity")}>
-            <span className="dashboard-tool-icon"><DynamicFeedRounded aria-hidden="true" /></span>
-            <strong>Friends activity</strong><ArrowForwardRounded aria-hidden="true" />
-          </button>
-        </div>
-      </section>
-    </div>
-
-    <NutritionHome data={data} today={today} onOpen={() => navigate("Nutrition")} />
-
-    <details className="dashboard-setup">
-      <summary><PlaceOutlined aria-hidden="true" /><span>Training setup</span><small>{gym.name}</small></summary>
-      <div className="dashboard-setup-content">
-        <label htmlFor="dashboard-gym">Training location</label>
-        <div className="dashboard-gym-controls">
-          <select id="dashboard-gym" value={gym.id} onChange={(event) => selectGym(event.target.value)}>
-            {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <button type="button" className="logout-btn" onClick={() => navigate("Gyms")}>Find gyms</button>
-        </div>
-        <p>Build a workout by muscle group</p>
-        <div className="dashboard-muscles">
-          {muscles.map((muscle) => <button type="button" className="logout-btn" key={muscle} onClick={() => openWorkout(muscle)}>{muscle}</button>)}
-        </div>
-      </div>
-    </details>
-
-    <div className="dashboard-action">
-      <div>
-        {session && <span>{session.routine.name} in progress</span>}
-        <button type="button" className="dashboard-primary" onClick={startFromHome}>
-          <PlayArrowRounded aria-hidden="true" />{session ? "Resume workout" : plannedToday ? "Start today’s workout" : "Start a quick workout"}
-        </button>
-      </div>
-    </div>
+      </details>
+    </section>
   </main>;
+}
+
+function DayWorkout({ day, today, session, schedule, logged, catalog, navigate, start, startEmpty }) {
+  const planned = schedule.filter((item) => item.day === day);
+  const next = schedule.filter((item) => item.day > today).toSorted((a, b) => a.day.localeCompare(b.day))[0];
+  const isToday = day === today;
+
+  if (session && isToday) return <section className="dashboard-hero" aria-label="Workout in progress">
+    <p>In progress · <Elapsed since={session.started} /></p>
+    <h2>{session.routine.name}</h2>
+    <div className="dashboard-hero-actions">
+      <button type="button" className="dashboard-primary" onClick={() => navigate("Workouts")}><PlayArrowRounded aria-hidden="true" />Resume workout</button>
+    </div>
+  </section>;
+
+  if (planned.length) {
+    const { workout, id, planName } = planned[0];
+    return <section className="dashboard-hero" aria-label="Planned workout">
+      <p>{[isToday ? "Today’s workout" : dateLabel(day), planName, planned.length > 1 ? `${planned.length} planned` : ""].filter(Boolean).join(" · ")}</p>
+      <h2>{workout.name}</h2>
+      <div className="dashboard-hero-exercises"><ExerciseStack ids={workout.exercises} catalog={catalog} />
+        <span>{plural(workout.exercises.length, "exercise")} · ~{workoutMetadata(workout).minutes} min</span></div>
+      <div className="dashboard-hero-actions">
+        {isToday && <button type="button" className="dashboard-primary" onClick={() => start(workout, id)}><PlayArrowRounded aria-hidden="true" />Start workout</button>}
+        <button type="button" className="dashboard-quiet" onClick={() => navigate("Calendar", day)}>{isToday ? "Change" : "View schedule"}</button>
+      </div>
+    </section>;
+  }
+
+  if (logged.length) return <section className="dashboard-hero" aria-label="Logged workout">
+    <p>{isToday ? "Done for today" : dateLabel(day)}</p>
+    <h2>{logged.map((item) => item.name).join(", ")}</h2>
+    <p>{plural(logged.reduce((sum, item) => sum + item.sets.length, 0), "set")} logged</p>
+    <div className="dashboard-hero-actions">
+      <button type="button" className="dashboard-quiet" onClick={() => navigate("Progress")}>View progress</button>
+      {isToday && <button type="button" className="dashboard-quiet" onClick={startEmpty}>Start another</button>}
+    </div>
+  </section>;
+
+  return <section className="dashboard-hero" aria-label="Workout">
+    <p>{isToday ? "Nothing planned today" : dateLabel(day)}</p>
+    <h2>{isToday ? "Ready to train?" : day < today ? "No workout logged" : "Nothing planned"}</h2>
+    {isToday && <p>{next ? `Next up: ${next.workout.name}, ${dateLabel(next.day)}` : "Start now and add exercises as you go."}</p>}
+    <div className="dashboard-hero-actions">
+      {isToday && <button type="button" className="dashboard-primary" onClick={startEmpty}><BoltRounded aria-hidden="true" />Start workout</button>}
+      <button type="button" className="dashboard-quiet" onClick={() => navigate("Calendar", day)}>{day < today ? "Open calendar" : "Schedule one"}</button>
+    </div>
+  </section>;
+}
+
+function FriendPreview({ user, navigate }) {
+  const { friends, loading: loadingFriends } = useConnections(user);
+  const activity = useFriendActivity(user.uid, friends);
+  const names = new Map(friends.map(({ id, name }) => [id, name]));
+  const posts = activity.posts.filter((post) => post.author !== user.uid).slice(0, 3);
+  return <div className="dashboard-more-body">
+    {posts.map((post) => <div className="dashboard-friend" key={post.author + post.id}>
+      <div><strong>{names.get(post.author) ?? "Gym member"}</strong>
+        <p>{post.text || "Shared a workout"}</p>
+        {post.routine && <small>{post.routine.name} · {plural(post.routine.exercises?.length ?? 0, "exercise")}</small>}</div>
+    </div>)}
+    {!posts.length && <p>{loadingFriends || activity.loading ? "Loading posts…" : friends.length ? "Your friends haven’t posted yet." : "Add friends to see their workouts here."}</p>}
+    <button type="button" className="dashboard-link" onClick={() => navigate(friends.length || loadingFriends ? "Activity" : "People")}>
+      {friends.length || loadingFriends ? "See all activity" : "Find friends"}</button>
+  </div>;
 }

@@ -1,35 +1,8 @@
-.friend-invites {
-  max-width: 100%;
-  background: var(--gym-glint-panel);
-  box-shadow: var(--gym-glint-outline);
-}
-.friend-invites header { display: flex; align-items: center; gap: 0.8rem; }
-.planner .friend-invites h2,
-.planner .friend-invites h3 { margin: 0; }
-.planner .friend-invites header p { margin: 0.2rem 0 0; }
-.friend-invite-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 2.65rem;
-  height: 2.65rem;
-  border-radius: var(--gym-control-radius);
-  color: var(--gym-accent);
-  background: var(--gym-selected);
-}
-.friend-invite-actions { margin-top: 0.75rem; }
-.friend-invite-actions input { width: 100%; }
-.friend-invite-copy { display: inline-flex; align-items: center; gap: 0.4rem; }
-.friend-invite-copy svg { font-size: 1rem; }
-.friend-invite-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-  margin-top: 0.7rem;
-  padding: 0.8rem;
-  border: 1px solid var(--gym-border);
-  border-radius: var(--gym-control-radius);
-  background: var(--gym-card);
-}
+.friend-invites header { display: flex; align-items: center; gap: 13px; }
+.planner .friend-invites :is(h2, h3) { margin: 0; }
+.planner .friend-invites header p { margin: 0; font-size: 0.9rem; }
+.friend-invite-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 15px; color: var(--gym-accent); background: var(--gym-selected); }
+.friend-invite-actions { margin-top: 12px; }
+.friend-invites .actions { margin-bottom: 0; }
+.friend-invite-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 16px; border: 1px solid var(--gym-border); border-radius: 20px; background: var(--gym-selected); }
 .friend-invite-preview > :is(h3, p) { flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }

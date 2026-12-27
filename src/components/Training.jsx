@@ -1,17 +1,23 @@
 import { useState } from "react";
+import AddRounded from "@mui/icons-material/AddRounded";
+import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
+import BoltRounded from "@mui/icons-material/BoltRounded";
+import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRounded";
+import KeyboardArrowUpRounded from "@mui/icons-material/KeyboardArrowUpRounded";
 import { exerciseUnit, generateRoutine, equipmentOptions, makeId, muscleGroups, newRoutine, starterRoutines } from "../data/planner";
 
 import { exerciseTarget, planSession, workoutMetadata } from "../data/workoutPlans";
 import ExercisePicker from "./ExercisePicker";
+import { ExerciseThumbnail } from "./ExerciseVisual";
 import RoutineShelf from "./RoutineShelf";
 import WorkoutLogger from "./WorkoutLogger";
 import TrainingPlans from "./TrainingPlans";
 import WorkoutLibrary from "./WorkoutLibrary";
 import "./WorkoutFlow.css";
 
-const views = [["builder", "My workouts"], ["library", "Workout library"], ["plans", "Training plans"]];
+const views = [["builder", "My routines"], ["library", "Presets"], ["plans", "Plans"]];
 
-export default function Training({ data, update, gym, session, start, finish, cancel, focus, openPeople, postToActivity, postToGym, catalog, openCalendar, minimize }) {
+export default function Training({ uid, data, update, gym, session, start, finish, cancel, focus, openPeople, postToActivity, postToGym, catalog, minimize }) {
   const [selection, setSelection] = useState({ page: "builder", revision: focus?.revision });
   const view = selection.revision === focus?.revision ? selection.page : "builder";
   const [planDraft, setPlanDraft] = useState(null);
@@ -22,7 +28,7 @@ export default function Training({ data, update, gym, session, start, finish, ca
   const [excluded, setExcluded] = useState({});
   const excludedHere = excluded[gym.id] ?? [];
   const showGenerator = generatorOpen || (focus?.revision != null && focus.revision !== selection.revision);
-  if (session) return <WorkoutLogger key={session.started} session={session} history={data.history} catalog={catalog}
+  if (session) return <WorkoutLogger key={session.started} uid={uid} session={session} history={data.history} catalog={catalog}
     onCreate={createExercise} finish={finish} cancel={cancel} minimize={minimize} />;
 
   function createExercise(item) {
@@ -131,16 +137,22 @@ export default function Training({ data, update, gym, session, start, finish, ca
     setMessage("Routine saved.");
   }
 
+  function moveExercise(index, shift) {
+    const exercises = [...draft.exercises];
+    [exercises[index], exercises[index + shift]] = [exercises[index + shift], exercises[index]];
+    setDraft({ ...draft, exercises });
+  }
+
   return <main className="workouts-page">
-    <header className="workouts-header"><h1>Workouts</h1>
-      <div className="actions">
-        <button type="button" className="secondary" onClick={openCalendar}>Calendar</button>
-        <button type="button" onClick={() => start({ ...newRoutine(), name: "Quick workout" })}>Start empty</button>
-      </div>
-    </header>
-    <nav className="workouts-nav" aria-label="Workout sections">
-      {views.map(([page, label]) => <button key={page} className={page === view ? "" : "secondary"}
-        aria-current={page === view ? "page" : undefined} onClick={() => show(page)}>{label}</button>)}
+    <h1>Workouts</h1>
+    <div className="workout-launch">
+      <button type="button" className="workout-launch-primary" onClick={() => start({ ...newRoutine(), name: "Quick workout" })}>
+        <BoltRounded aria-hidden="true" /><span><strong>Start empty</strong><small>Add exercises as you go</small></span></button>
+      <button type="button" className="secondary" onClick={() => { show("builder"); openGenerator(); }}><AutoAwesomeRounded aria-hidden="true" /><span><strong>Generate</strong><small>By muscle and gear</small></span></button>
+      <button type="button" className="secondary" onClick={() => edit({ ...newRoutine(), gym: gym.id, folderId: "" })}><AddRounded aria-hidden="true" /><span><strong>New routine</strong><small>Build your own</small></span></button>
+    </div>
+    <nav className="tab-row" aria-label="Workout sections">
+      {views.map(([page, label]) => <button type="button" key={page} aria-current={page === view ? "page" : undefined} onClick={() => show(page)}>{label}</button>)}
     </nav>
     <p role="status">{message}</p>
     <div hidden={view !== "library"}>
@@ -149,54 +161,8 @@ export default function Training({ data, update, gym, session, start, finish, ca
     </div>
     {view === "plans" && <TrainingPlans data={data} update={update} gym={gym} draft={planDraft} setDraft={setPlanDraft} start={start} catalog={catalog} />}
     <div hidden={view !== "builder"}>
-    <RoutineShelf data={data} update={update} catalog={catalog} gym={gym} start={start} edit={edit}
-      addToPlan={addToPlan} openPeople={openPeople} postToActivity={postToActivity} postToGym={postToGym} notify={setMessage} generate={openGenerator}
-      create={(folderId) => edit({ ...newRoutine(), gym: gym.id, folderId })} />
-    <section id="routine-generator" className="panel" hidden={!showGenerator}>
-      <div className="routine-shelf-heading"><h2>Build a routine</h2>
-        <button type="button" className="secondary" onClick={() => {
-          setGeneratorOpen(false);
-          setSelection({ page: "builder", revision: focus?.revision });
-        }}>Hide generator</button>
-      </div>
-      <div className="quick-routines" aria-label="Quick routine options">
-        {[["Home", "At home", "A session with no extra gear"],
-          ["Gym", "At your gym", "Uses your equipment list"],
-          ["Cardio", "Cardio", "Walking or stationary cycling"],
-          ["Travel", "Travel", "Simple moves in a small space"],
-          ["Bodyweight", "Bodyweight", "A no-equipment circuit"],
-          ["Dumbbells", "Dumbbells only", "No bench or machines"]].map(([mode, label, detail]) => (
-          <button type="button" className="secondary" key={mode} onClick={() => quickWorkout(mode)}>
-            <strong>{label}</strong><small>{detail}</small>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="secondary" onClick={() => show("library")}>Browse premade workouts</button>
-    <details className="equipment-inventory"><summary>Equipment at {gym.name}</summary>
-      <p>Check the equipment available to you at this gym.</p>
-      <div className="checks">{equipmentOptions.map((item) => <label key={item}>
-        <input type="checkbox" checked={gym.equipment.includes(item)} onChange={(event) => {
-          const equipment = event.target.checked ? [...gym.equipment, item] : gym.equipment.filter((entry) => entry !== item);
-          update({ gyms: data.gyms.map((entry) => entry.id === gym.id ? { ...entry, equipment } : entry) });
-        }} />{item}
-      </label>)}</div>
-    </details>
-    <form className="target-routine-form" onSubmit={generate}>
-      <h3>Generate by muscle group</h3>
-      <div className="planner-fields">
-        {[["muscle", "Target muscle", ["Full Body", ...muscleGroups.filter((group) => !["Cardio", "Mobility", "Full Body"].includes(group))], focus?.muscle ?? "Full Body"],
-          ["goal", "Goal", ["General fitness", "Strength", "Muscle growth", "Muscular endurance"], data.preferences.goal],
-          ["experience", "Experience", ["Beginner", "Intermediate", "Advanced"], data.preferences.experience],
-          ["duration", "Time budget (min)", [30, 45, 60, 90], data.preferences.duration]].map(([field, label, options, initial]) =>
-            <label key={field}>{label}<select key={field === "muscle" ? focus?.revision : field} name={field} defaultValue={initial}>{options.map((option) => <option key={option}>{option}</option>)}</select></label>)}
-      </div>
-      <fieldset><legend>Exclude equipment for this session</legend><div className="checks">{gym.equipment.map((item) =>
-        <label key={item}><input type="checkbox" checked={excludedHere.includes(item)} onChange={(e) => setExcluded({ ...excluded, [gym.id]: e.target.checked ? [...excludedHere, item] : excludedHere.filter((entry) => entry !== item) })} />{item}</label>)}</div></fieldset>
-      <button>Generate workout</button>
-    </form>
-    </section>
     {draft && <form id="workout-draft" className="panel" onSubmit={save}>
-      <h2>Edit routine</h2>
+      <h2>{data.routines.some((item) => item.id === draft.id) ? "Edit routine" : "New routine"}</h2>
       {draft.minutes && <p>Generated estimate: {draft.minutes} min (before edits)</p>}
       <div className="planner-fields">
         <label>Routine name<input required maxLength={80} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
@@ -208,9 +174,12 @@ export default function Training({ data, update, gym, session, start, finish, ca
           <input required type="number" min={field === "rest" ? 0 : 1} max={max} value={draft[field]} onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })} /></label>)}
       </div>
       <fieldset><legend>Exercises</legend>
-        {draft.exercises.length > 0 ? <ul className="draft-exercise-list">{draft.exercises.map((id) => <li key={id}>
+        {draft.exercises.length > 0 ? <ul className="draft-exercise-list">{draft.exercises.map((id, index) => <li key={id}>
+          {catalog[id] && <ExerciseThumbnail exercise={catalog[id]} />}
           <strong>{catalog[id]?.name ?? id}</strong>
-          <button type="button" className="secondary" aria-label={"Remove " + (catalog[id]?.name ?? id)}
+          <button type="button" className="ghost icon-button" disabled={index === 0} aria-label={"Move up " + (catalog[id]?.name ?? id)} onClick={() => moveExercise(index, -1)}><KeyboardArrowUpRounded aria-hidden="true" /></button>
+          <button type="button" className="ghost icon-button" disabled={index === draft.exercises.length - 1} aria-label={"Move down " + (catalog[id]?.name ?? id)} onClick={() => moveExercise(index, 1)}><KeyboardArrowDownRounded aria-hidden="true" /></button>
+          <button type="button" className="ghost" aria-label={"Remove " + (catalog[id]?.name ?? id)}
             onClick={() => setDraft({ ...draft, exercises: draft.exercises.filter((entry) => entry !== id) })}>Remove</button>
         </li>)}</ul> : <p>Choose the exercises you want to log when you start this routine.</p>}
         <button type="button" className="secondary" onClick={() => setExercisePicker(true)}>Add exercise</button>
@@ -237,6 +206,50 @@ export default function Training({ data, update, gym, session, start, finish, ca
       </details>}
       <div className="actions"><button>Save routine</button><button className="secondary" type="button" onClick={() => setDraft(null)}>Cancel</button></div>
     </form>}
+    <section id="routine-generator" className="panel" hidden={!showGenerator}>
+      <div className="routine-shelf-heading"><h2>Generate a workout</h2>
+        <button type="button" className="secondary" onClick={() => {
+          setGeneratorOpen(false);
+          setSelection({ page: "builder", revision: focus?.revision });
+        }}>Close</button>
+      </div>
+      <div className="quick-routines" aria-label="Quick routine options">
+        {[["Home", "At home", "A session with no extra gear"],
+          ["Gym", "At your gym", "Uses your equipment list"],
+          ["Cardio", "Cardio", "Walking or stationary cycling"],
+          ["Travel", "Travel", "Simple moves in a small space"],
+          ["Bodyweight", "Bodyweight", "A no-equipment circuit"],
+          ["Dumbbells", "Dumbbells only", "No bench or machines"]].map(([mode, label, detail]) => (
+          <button type="button" className="secondary" key={mode} onClick={() => quickWorkout(mode)}>
+            <strong>{label}</strong><small>{detail}</small>
+          </button>
+        ))}
+      </div>
+    <details className="equipment-inventory"><summary>Equipment at {gym.name}</summary>
+      <p>Check the equipment available to you at this gym.</p>
+      <div className="checks">{equipmentOptions.map((item) => <label key={item}>
+        <input type="checkbox" checked={gym.equipment.includes(item)} onChange={(event) => {
+          const equipment = event.target.checked ? [...gym.equipment, item] : gym.equipment.filter((entry) => entry !== item);
+          update({ gyms: data.gyms.map((entry) => entry.id === gym.id ? { ...entry, equipment } : entry) });
+        }} />{item}
+      </label>)}</div>
+    </details>
+    <form className="target-routine-form" onSubmit={generate}>
+      <h3>Generate by muscle group</h3>
+      <div className="planner-fields">
+        {[["muscle", "Target muscle", ["Full Body", ...muscleGroups.filter((group) => !["Cardio", "Mobility", "Full Body"].includes(group))], focus?.muscle ?? "Full Body"],
+          ["goal", "Goal", ["General fitness", "Strength", "Muscle growth", "Muscular endurance"], data.preferences.goal],
+          ["experience", "Experience", ["Beginner", "Intermediate", "Advanced"], data.preferences.experience],
+          ["duration", "Time budget (min)", [30, 45, 60, 90], data.preferences.duration]].map(([field, label, options, initial]) =>
+            <label key={field}>{label}<select key={field === "muscle" ? focus?.revision : field} name={field} defaultValue={initial}>{options.map((option) => <option key={option}>{option}</option>)}</select></label>)}
+      </div>
+      <fieldset><legend>Exclude equipment for this session</legend><div className="checks">{gym.equipment.map((item) =>
+        <label key={item}><input type="checkbox" checked={excludedHere.includes(item)} onChange={(e) => setExcluded({ ...excluded, [gym.id]: e.target.checked ? [...excludedHere, item] : excludedHere.filter((entry) => entry !== item) })} />{item}</label>)}</div></fieldset>
+      <button>Generate workout</button>
+    </form>
+    </section>
+    <RoutineShelf data={data} update={update} catalog={catalog} gym={gym} start={start} edit={edit}
+      addToPlan={addToPlan} openPeople={openPeople} postToActivity={postToActivity} postToGym={postToGym} notify={setMessage} browse={() => show("library")} />
     </div>
     {exercisePicker && draft && <ExercisePicker exercises={Object.values(catalog)} history={data.history} excluded={draft.exercises}
       onCreate={createExercise} onAdd={addDraftExercise} onClose={() => setExercisePicker(false)} />}

@@ -1,12 +1,14 @@
 import ExerciseVisual from "./ExerciseVisual";
+import "./ExerciseLibrary.css";
 
 export default function ExerciseDetail({ exercise, headingRef, onOpen, onBack, backLabel = "Back to exercises" }) {
   return (
     <article className="exercise-detail">
       <button type="button" className="exercise-back" onClick={onBack}>← {backLabel}</button>
-      <h1 tabIndex={-1} ref={headingRef}>{exercise.name}</h1>
+      <h1 className="exercise-title" tabIndex={-1} ref={headingRef}>{exercise.name}</h1>
       {exercise.description && <p className="exercise-intro">{exercise.description}</p>}
       <ExerciseVisual key={exercise.id} exercise={exercise} />
+      {!exercise.images?.length && exercise.custom && <p className="exercise-intro">Your custom exercise. Your own notes appear above.</p>}
       {exercise.steps.length > 0 && <section>
         <h2>How to do it</h2>
         <ol>{exercise.steps.map((step) => <li key={step}>{step}</li>)}</ol>

@@ -139,8 +139,28 @@ service cloud.firestore {
           && item.ingredients is list && item.ingredients.size() > 0 && item.ingredients.size() <= 50);
     }
 
+    // A username belongs to one account. Changing it has to free the old name in the same write.
+    function validHandleChange(uid) {
+      let before = resource == null ? '' : resource.data.get('handle', '');
+      let after = request.resource.data.get('handle', '');
+      return before == after
+        || ((before == '' || !existsAfter(/databases/$(database)/documents/usernames/$(before)))
+          && (after == '' || getAfter(/databases/$(database)/documents/usernames/$(after)).data.owner == uid));
+    }
+
+    match /usernames/{handle} {
+      // Lookups need the exact name. There is no list permission, so members can't be browsed.
+      allow get: if signedIn();
+      allow create: if isUser(request.resource.data.owner)
+        && request.resource.data.keys().hasOnly(['owner'])
+        && handle.matches('^[a-z0-9_]{3,20}$')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.handle == handle;
+      allow delete: if isUser(resource.data.owner)
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('handle', '') != handle;
+    }
     match /users/{uid} {
-      allow read, create, update: if isUser(uid);
+      allow read: if isUser(uid);
+      allow create, update: if isUser(uid) && validHandleChange(uid);
       match /friendInvite/current {
         allow read, delete: if isUser(uid);
         allow create, update: if isUser(uid)

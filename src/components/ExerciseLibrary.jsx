@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import { filterExercises, machineEquipmentFilter } from "../data/exercises";
 import { exerciseCatalog } from "../data/exerciseCatalog";
 import ExerciseDetail from "./ExerciseDetail";
-import "./ExerciseLibrary.css";
+import { ExerciseThumbnail } from "./ExerciseVisual";
 
 const emptyFilters = { query: "", muscle: "", equipment: "", difficulty: "" };
 function exerciseFilters(items) {
   return [
-  { key: "muscle", label: "Muscle or activity", options: [...new Set(items.map((item) => item.muscle))].sort() },
   { key: "equipment", label: "Equipment", options: [machineEquipmentFilter, ...[...new Set(items.flatMap((item) => item.equipment))].sort()] },
   { key: "difficulty", label: "Difficulty", options: ["Beginner", "Intermediate", "Advanced"] },
   ];
@@ -29,10 +29,11 @@ export default function ExerciseLibrary({ items = exerciseCatalog }) {
 
   function openExercise(id) {
     setSelected(items.find((item) => item.id === id));
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   return (
-    <main className="gym-page exercise-library">
+    <main className="planner tracking-pages exercise-library">
       {selected ? (
         <ExerciseDetail
           exercise={selected}
@@ -45,19 +46,14 @@ export default function ExerciseLibrary({ items = exerciseCatalog }) {
         />
       ) : (
         <>
-          <h1>Exercise Library</h1>
-          <p className="exercise-intro">Find exercises by movement, muscle group, or equipment.</p>
+          <h1>Exercises</h1>
+          <input ref={searchInput} type="search" className="wide-search" aria-label="Search exercises" value={criteria.query}
+            placeholder="Try leg press, cable row, or hamstrings" onChange={(event) => updateFilter("query", event.target.value)} />
+          <div className="chip-row" role="group" aria-label="Muscle or activity">
+            {["", ...new Set(items.map((item) => item.muscle).sort())].map((name) => <button type="button" className="chip" key={name}
+              aria-pressed={criteria.muscle === name} onClick={() => updateFilter("muscle", name)}>{name || "All"}</button>)}
+          </div>
           <div className="exercise-filters">
-            <label className="exercise-search">
-              Search exercises
-              <input
-                ref={searchInput}
-                type="search"
-                value={criteria.query}
-                placeholder="Try leg press, cable row, or hamstrings"
-                onChange={(event) => updateFilter("query", event.target.value)}
-              />
-            </label>
             {exerciseFilters(items).map(({ key, label, options }) => (
               <label key={key}>
                 {label}
@@ -71,7 +67,7 @@ export default function ExerciseLibrary({ items = exerciseCatalog }) {
           <div className="exercise-results">
             <p role="status">{results.length} {results.length === 1 ? "exercise" : "exercises"}</p>
             {Object.values(criteria).some(Boolean) && (
-              <button type="button" onClick={() => {
+              <button type="button" className="ghost" onClick={() => {
                 setCriteria(emptyFilters);
                 setVisibleCount(36);
                 searchInput.current?.focus();
@@ -91,14 +87,15 @@ export default function ExerciseLibrary({ items = exerciseCatalog }) {
                     openExercise(item.id);
                   }}
                 >
-                  <span className="exercise-category">{item.muscle} · {item.difficulty}</span>
-                  <strong>{item.name}</strong>
-                  <span>{item.equipment.join(" · ")}</span>
+                  <ExerciseThumbnail exercise={item} />
+                  <span><strong>{item.name}</strong>
+                    <small>{item.muscle} · {item.equipment.join(", ")}</small></span>
+                  <ChevronRightRounded aria-hidden="true" />
                 </button>
               </li>
             ))}
           </ul>
-          {visibleCount < results.length && <div className="exercise-results"><button type="button" onClick={() => setVisibleCount((count) => count + 36)}>Show more exercises</button></div>}
+          {visibleCount < results.length && <div className="actions"><button type="button" className="secondary" onClick={() => setVisibleCount((count) => count + 36)}>Show more exercises</button></div>}
         </>
       )}
     </main>

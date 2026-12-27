@@ -62,7 +62,7 @@ export default function TrainingPlans({ data, update, gym, draft, setDraft, star
   return <>
     <form className="panel" onSubmit={generate}>
       <h2>Generate a training plan</h2>
-      <p>The generator picks saved presets in your split order and checks each exercise against the equipment at {gym.name} and your experience setting. It prefers different routines when available. You can change the sessions before saving.</p>
+      <p>Picks presets that fit your split, experience, and the equipment at {gym.name}. You can edit it before saving.</p>
       <div className="planner-fields">
         <label>Plan name<input name="name" required maxLength={80} placeholder="My weekly plan" /></label>
         <label>Split<select value={split} onChange={(event) => setSplit(event.target.value)}>

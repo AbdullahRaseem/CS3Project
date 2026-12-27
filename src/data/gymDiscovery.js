@@ -64,13 +64,29 @@ function photonGyms(features) {
   });
 }
 
+// AbortSignal.any is missing on phones older than iOS 17.4.
+function withTimeout(signal, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  const abort = () => controller.abort();
+  if (signal.aborted) abort();
+  signal.addEventListener("abort", abort, { once: true });
+  return { signal: controller.signal, done: () => { clearTimeout(timer); signal.removeEventListener("abort", abort); } };
+}
+
 async function cachedJson(url, signal) {
   const key = url.href;
   const cached = cache.get(key);
   if (cached?.expires > Date.now()) return cached.payload;
-  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) });
-  if (!response.ok) throw new Error("Map provider returned " + response.status);
-  const payload = await response.json();
+  const request = withTimeout(signal, 10000);
+  let payload;
+  try {
+    const response = await fetch(url, { signal: request.signal });
+    if (!response.ok) throw new Error("Map provider returned " + response.status);
+    payload = await response.json();
+  } finally {
+    request.done();
+  }
   if (payload.remark) throw new Error("Incomplete map results");
   if (cache.size >= 32) cache.delete(cache.keys().next().value);
   cache.set(key, { payload, expires: Date.now() + 15 * 60 * 1000 });
@@ -131,6 +147,16 @@ export async function searchGymsByName(query, signal) {
   return results(photonGyms(features), features.length);
 }
 
+// Runs both lookups so people don't have to say whether they typed a gym or a place.
+export async function searchEverything(query, signal) {
+  const [places, gyms] = await Promise.allSettled([findPlaces(query, signal), searchGymsByName(query, signal)]);
+  if (places.status === "rejected" && gyms.status === "rejected") throw places.reason;
+  return {
+    places: places.status === "fulfilled" ? places.value : [],
+    ...(gyms.status === "fulfilled" ? gyms.value : { gyms: [], limited: false }),
+  };
+}
+
 function nearbyBounds(lat, lng) {
   const halfHeight = 0.0625;
   const halfWidth = Math.min(0.2, halfHeight / Math.cos(lat * Math.PI / 180));
@@ -138,11 +164,11 @@ function nearbyBounds(lat, lng) {
 }
 
 export async function findPlaces(query, signal) {
-  const features = await photonSearch("api/", { q: query, limit: 9 }, signal);
+  const features = await photonSearch("api/", { q: query, limit: 12 }, signal);
   const places = features.flatMap(({ geometry, properties: tags }) => {
     const [lng, lat] = geometry?.coordinates ?? [];
     const location = { lat, lng };
-    if (!tags || !validLocation(location)) return [];
+    if (!tags || !validLocation(location) || ["house", "street"].includes(tags.type)) return [];
     const country = tags.type === "country";
     const extent = tags.extent;
     const hasExtent = country && extent?.length === 4 && extent.every(Number.isFinite);
@@ -157,5 +183,5 @@ export async function findPlaces(query, signal) {
       location, bounds, country,
     }];
   });
-  return [...new Map(places.map((place) => [place.label, place])).values()];
+  return [...new Map(places.map((place) => [place.label, place])).values()].slice(0, 6);
 }

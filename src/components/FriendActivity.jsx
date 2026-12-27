@@ -44,9 +44,9 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
       setMode("all");
       setVisible(pageSize);
       setComposing(false);
-      setStatus("Posted to Friends Activity.");
+      setStatus("Posted to your friends.");
     } catch (error) {
-      setStatus(error.code === "permission-denied" ? "Couldn’t post. Check your Firestore rules and try again." : error.message);
+      setStatus(error.code === "permission-denied" ? "Couldn’t post. You may not have permission. Try again later." : error.message);
     } finally {
       setWorking(false);
     }
@@ -75,15 +75,12 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
 
   return <main className="activity-page">
     <header className="activity-header">
-      <div>
-        <h1>Friends Activity</h1>
-        <p>See updates and workouts shared by people you follow who also follow you.</p>
-      </div>
+      <h1>Activity</h1>
       <button type="button" className="activity-icon-button" onClick={() => {
         if (profile) setComposing((previous) => !previous);
         else openPeople();
       }} disabled={profileLoading || Boolean(profileError)} aria-expanded={Boolean(profile && composing)}>
-        <AddRounded aria-hidden="true" />{profile ? composing ? "Close composer" : "New post" : "Set up profile"}
+        <AddRounded aria-hidden="true" />{profile ? composing ? "Close" : "New post" : "Set up profile"}
       </button>
     </header>
 
@@ -112,7 +109,7 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
       <span className="activity-empty-icon">{mode === "mine" ? <ArticleOutlined aria-hidden="true" /> : <GroupsOutlined aria-hidden="true" />}</span>
       <h2>{mode === "mine" ? "No posts of your own yet" : "No posts yet"}</h2>
       <p>{mode === "mine" ? "Share a training update or a saved workout." : friends.length
-        ? "New posts from friends will appear here." : "Add people in the People tab. When you follow each other, their posts can show up here."}</p>
+        ? "New posts from friends will appear here." : "When you and a friend follow each other, their posts show up here."}</p>
       {mode !== "mine" && <button type="button" className="secondary" onClick={() => openPeople()}>Find friends</button>}
     </section>}
 
@@ -128,7 +125,7 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
               <strong>{own ? name : <button type="button" onClick={() => openPeople({ id: post.author, name })}>{name}</button>}</strong>
               {post.created && <time dateTime={post.created.toDate().toISOString()}>{dateTime.format(post.created.toDate())}</time>}
             </div>
-            {own && <button type="button" className="secondary activity-delete" onClick={() => setDeleting(post.id)} aria-label="Delete your post">Delete</button>}
+            {own && <button type="button" className="ghost activity-delete" onClick={() => setDeleting(post.id)} aria-label="Delete your post">Delete</button>}
           </header>
           {post.text && <p className="activity-caption">{post.text}</p>}
           {post.routine && <div className="activity-workout">
@@ -138,10 +135,10 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
               {post.routine.description && <p>{post.routine.description}</p>}
               <SharedWorkoutTargets routine={post.routine} />
             </div>
-            {!own && <button type="button" className="secondary" onClick={() => save(post)}>Add to My workouts</button>}
+            {!own && <button type="button" onClick={() => save(post)}>Save to my routines</button>}
           </div>}
           {own && deleting === post.id && <div className="actions activity-delete-confirm">
-            <span>Remove this post from Friends Activity?</span>
+            <span>Delete this post?</span>
             <button type="button" onClick={() => remove(post)}>Delete post</button>
             <button type="button" className="secondary" onClick={() => setDeleting(null)}>Keep post</button>
           </div>}

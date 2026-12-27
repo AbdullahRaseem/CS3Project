@@ -1,167 +1,24 @@
-.exercise-library {
-  --exercise-panel: var(--gym-card);
-  --exercise-border: var(--gym-divider);
-  --exercise-text: var(--gym-muted);
-  --exercise-accent: var(--gym-accent);
-  color-scheme: dark;
-  margin-top: clamp(1.5rem, 4vw, 2.75rem);
-}
+.exercise-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.exercise-results { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--gym-muted); font-size: 0.9rem; }
+.exercise-results p { margin: 0; }
+.exercise-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.planner .exercise-card { width: 100%; height: 100%; display: flex; align-items: center; gap: 13px; padding: 10px 12px; border: 1px solid var(--gym-divider); border-radius: 20px; background: var(--gym-card); box-shadow: var(--gym-edge); color: var(--gym-text); text-align: left; }
+.exercise-card .exercise-thumbnail { flex-basis: 58px; width: 58px; height: 58px; }
+.exercise-card > span:nth-of-type(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.exercise-card strong { font-size: 1rem; overflow-wrap: anywhere; }
+.exercise-card small { color: var(--gym-muted); font-size: 0.84rem; font-weight: 450; }
+.exercise-card > svg { flex: none; color: var(--gym-muted); }
 
-.exercise-library h1 {
-  margin-bottom: 0.35em;
-  font-size: clamp(1.85rem, 5vw, 2.65rem);
-  line-height: 1.13;
-  letter-spacing: -0.035em;
-}
-
-.exercise-intro {
-  color: var(--exercise-text);
-  line-height: 1.6;
-}
-
-.exercise-filters, .exercise-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  margin: 1.5rem 0;
-  border: 1px solid var(--exercise-border);
-  border-radius: var(--gym-card-radius);
-  background: var(--exercise-panel);
-}
-
-.exercise-filters label {
-  display: grid;
-  gap: 0.5rem;
-  color: var(--exercise-text);
-  font-size: 0.875rem;
-}
-
-.exercise-search {
-  grid-column: 1 / -1;
-}
-
-.exercise-filters input, .exercise-filters select {
-  width: 100%;
-  min-height: 44px;
-  padding: 0.65rem;
-  border: 1px solid var(--gym-border);
-  border-radius: var(--gym-control-radius);
-  background: var(--gym-field);
-  color: var(--gym-text);
-  font-size: 1rem;
-}
-
-.exercise-filters :is(input, select):focus {
-  border-color: var(--exercise-accent);
-  box-shadow: var(--gym-focus);
-}
-
-.exercise-results {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  color: var(--exercise-text);
-}
-
-.exercise-results button, .exercise-back, .exercise-link {
-  padding: 0.6rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--exercise-accent);
-  cursor: pointer;
-  font-size: 0.95rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.exercise-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 0.85rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.exercise-card {
-  display: grid;
-  align-content: start;
-  gap: 0.55rem;
-  width: 100%;
-  height: 100%;
-  padding: clamp(0.9rem, 2.7vw, 1.2rem);
-  border: 1px solid var(--exercise-border);
-  border-radius: var(--gym-card-radius);
-  background: var(--exercise-panel);
-  color: var(--exercise-text);
-  text-align: left;
-  cursor: pointer;
-}
-
-.exercise-card:hover {
-  border-color: var(--exercise-accent);
-  background: var(--gym-selected);
-}
-
-.exercise-card strong {
-  color: var(--gym-text);
-  font-size: 1.1rem;
-}
-
-.exercise-card strong { overflow-wrap: anywhere; }
-
-.exercise-category {
-  color: var(--exercise-accent);
-  font-size: 0.8rem;
-}
-
-.exercise-library :focus-visible {
-  outline: 2px solid var(--exercise-accent);
-  outline-offset: 3px;
-}
-
-.exercise-facts dt {
-  color: var(--exercise-text);
-  font-size: 0.8rem;
-}
-
-.exercise-facts dd {
-  margin: 0.3rem 0 0;
-}
-
-.exercise-detail section {
-  margin-top: 1.5rem;
-}
-
-.exercise-detail h2 {
-  margin-bottom: 0.5rem;
-  font-size: 1.2rem;
-}
-
-.exercise-detail li, .exercise-detail section p {
-  margin: 0.35rem 0;
-  color: var(--exercise-text);
-  line-height: 1.65;
-}
-
-.exercise-detail ul, .exercise-detail ol {
-  padding-left: 1.4rem;
-}
-
-.exercise-guidance {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-@media (max-width: 540px) {
-  .exercise-filters, .exercise-facts, .exercise-guidance {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .exercise-guidance {
-    grid-template-columns: 1fr;
-  }
-}
+.planner .exercise-back, .planner .exercise-link { padding: 0; border: 0; background: none; box-shadow: none; color: var(--gym-accent); text-align: left; }
+.planner .exercise-detail .exercise-title { margin: 4px 0 6px; font-size: clamp(1.5rem, 6vw, 2.1rem); }
+.exercise-intro { margin: 0; color: var(--gym-muted); }
+.exercise-detail section { margin-top: 1.4rem; }
+.exercise-detail :is(li, section p) { margin: 0.4rem 0; color: #cddaec; line-height: 1.6; }
+.exercise-detail ul, .exercise-detail ol { margin: 0; padding-left: 1.4rem; }
+.exercise-detail ol { list-style: none; padding: 0; counter-reset: step; }
+.exercise-detail ol li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; gap: 12px; margin: 0.8rem 0; }
+.exercise-detail ol li::before { content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--gym-selected); color: var(--gym-text); font-size: 0.88rem; font-weight: 700; }
+.exercise-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin: 1.4rem 0; padding: 16px; border-radius: 20px; background: var(--gym-secondary); }
+.exercise-facts dt { color: var(--gym-muted); font-size: 0.82rem; }
+.exercise-facts dd { margin: 2px 0 0; font-weight: 600; }
+.exercise-guidance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 20px; }

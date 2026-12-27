@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, query, setDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, setDoc, where, writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { inviteTokenFrom, lookupFriendInvite } from "./friendInvites";
 
 const unavailable = "Social data is unavailable. Check your connection and try again.";
 const emptyRows = [];
@@ -152,10 +153,54 @@ export function sendPrivateMessage({ sender, recipient, senderName, recipientNam
   });
 }
 
-export async function findMemberByCode(code) {
-  const key = code.trim();
-  if (!validContactId(key)) throw new Error("Enter a complete contact code.");
+export const usernamePattern = /^[a-z0-9_]{3,20}$/;
+const usernameRef = (handle) => doc(db, "usernames", handle);
+
+export function useUsername(uid) {
+  const [handle, setHandle] = useState("");
+  useEffect(() => onSnapshot(doc(db, "users", uid), (snapshot) => setHandle(snapshot.data()?.handle ?? ""),
+    () => setHandle("")), [uid]);
+  return handle;
+}
+
+// Usernames can be looked up one at a time. Members can't be listed or browsed.
+export async function claimUsername(uid, value) {
+  const handle = value.trim().replace(/^@/, "").toLowerCase();
+  if (!usernamePattern.test(handle)) throw new Error("Use 3 to 20 letters, numbers, or underscores.");
+  await runTransaction(db, async (transaction) => {
+    const account = doc(db, "users", uid);
+    const previous = (await transaction.get(account)).data()?.handle;
+    if (previous === handle) return;
+    if ((await transaction.get(usernameRef(handle))).exists()) throw new Error("That username is taken.");
+    if (previous) transaction.delete(usernameRef(previous));
+    transaction.set(usernameRef(handle), { owner: uid });
+    transaction.set(account, { handle }, { merge: true });
+  });
+  return handle;
+}
+
+async function findMemberByCode(key) {
+  if (!validContactId(key)) throw new Error("Enter a username, contact code, or invite link.");
   const snapshot = await getDoc(doc(db, "memberProfiles", key));
-  if (!snapshot.exists()) throw new Error("No social profile matches that code.");
+  if (!snapshot.exists()) throw new Error("No one matches that yet. Check the spelling, or ask for their invite link.");
   return { id: snapshot.id, name: cleanName(snapshot.data().name) };
+}
+
+// Accepts an @username, a contact code, or a pasted invite link.
+export async function findMember(text) {
+  const value = text.trim();
+  const token = inviteTokenFrom(value);
+  if (token) return lookupFriendInvite(token);
+  const handle = value.replace(/^@/, "").toLowerCase();
+  if (usernamePattern.test(handle)) {
+    let owner;
+    try {
+      owner = (await getDoc(usernameRef(handle))).data()?.owner;
+    } catch (error) {
+      if (error.code !== "permission-denied") throw error;
+      throw new Error("Username search isn’t switched on for this project yet. Use an invite link or contact code.", { cause: error });
+    }
+    if (owner) return findMemberByCode(owner);
+  }
+  return findMemberByCode(value);
 }

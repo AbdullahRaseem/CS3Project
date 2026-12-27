@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import CloseRounded from "@mui/icons-material/CloseRounded";
 import { filterExercises, machineEquipmentFilter } from "../data/exercises";
 import { makeId } from "../data/planner";
 import ExerciseDetail from "./ExerciseDetail";
+import { ExerciseThumbnail } from "./ExerciseVisual";
 
 const initialFilters = { query: "", equipment: "", muscle: "" };
 
@@ -32,7 +34,8 @@ export default function ExercisePicker({ exercises, history, excluded, onAdd, on
   useEffect(() => {
     const instance = dialog.current;
     instance.showModal();
-    search.current?.focus();
+    // On phones, focusing search would cover the list with the keyboard.
+    if (window.matchMedia("(pointer: fine)").matches) search.current?.focus();
     return () => instance.close();
   }, []);
 
@@ -58,14 +61,14 @@ export default function ExercisePicker({ exercises, history, excluded, onAdd, on
     setDetail(null);
     setCreating(false);
     setStatus("");
-    requestAnimationFrame(() => search.current?.focus());
+
   }
 
   return <dialog className="planner exercise-picker-dialog" ref={dialog} aria-labelledby="exercise-picker-title"
     onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <header className="gymfit-dialog-header">
       <h2 id="exercise-picker-title">{creating ? "Create exercise" : mode + " exercise"}</h2>
-      <button type="button" className="secondary" onClick={onClose}>Close</button>
+      <button type="button" className="secondary icon-button" aria-label="Close" onClick={onClose}><CloseRounded aria-hidden="true" /></button>
     </header>
     <div className="gymfit-dialog-body">
       {detail ? <ExerciseDetail exercise={detail} onBack={showList}
@@ -84,25 +87,32 @@ export default function ExercisePicker({ exercises, history, excluded, onAdd, on
         <div className="actions"><button>Save and {mode.toLowerCase()}</button>
           <button type="button" className="secondary" onClick={showList}>Back to results</button></div>
       </form> : <>
-        <label>Search exercises<input type="search" ref={search} value={filters.query}
-          onChange={(event) => { setLimit(30); setFilters({ ...filters, query: event.target.value }); }} /></label>
-        <div className="planner-fields">
-          {[["equipment", "Equipment", [machineEquipmentFilter, ...equipment]], ["muscle", "Muscle or activity", muscles]].map(([key, label, options]) =>
-            <label key={key}>{label}<select value={filters[key]} onChange={(event) => { setLimit(30); setFilters({ ...filters, [key]: event.target.value }); }}>
-              <option value="">Any</option>{options.map((item) => <option key={item}>{item}</option>)}
-            </select></label>)}
-          <label>Sort by<select value={sort} onChange={(event) => { setLimit(30); setSort(event.target.value); }}>
-            <option value="name">Name A–Z</option><option value="muscle">Muscle or activity</option>
-          </select></label>
+        <input type="search" ref={search} value={filters.query} aria-label="Search exercises" placeholder="Search by name, muscle, or gear" className="wide-search"
+          onChange={(event) => { setLimit(30); setFilters({ ...filters, query: event.target.value }); }} />
+        <div className="chip-row" role="group" aria-label="Muscle or activity">
+          {["", ...muscles].map((name) => <button type="button" className="chip" key={name} aria-pressed={filters.muscle === name}
+            onClick={() => { setLimit(30); setFilters({ ...filters, muscle: name }); }}>{name || "All"}</button>)}
         </div>
+        <details className="filter-panel"><summary>Equipment and sorting{filters.equipment ? ` (${filters.equipment})` : ""}</summary>
+          <div className="planner-fields">
+            <label>Equipment<select value={filters.equipment} onChange={(event) => { setLimit(30); setFilters({ ...filters, equipment: event.target.value }); }}>
+              <option value="">Any</option>{[machineEquipmentFilter, ...equipment].map((item) => <option key={item}>{item}</option>)}
+            </select></label>
+            <label>Sort by<select value={sort} onChange={(event) => { setLimit(30); setSort(event.target.value); }}>
+              <option value="name">Name A–Z</option><option value="muscle">Muscle or activity</option>
+            </select></label>
+          </div>
+        </details>
         <div className="actions"><button type="button" className="secondary" onClick={() => setCreating(true)}>Create custom exercise</button>
-          <button type="button" className="secondary" onClick={() => { setFilters(initialFilters); setLimit(30); }}>Clear filters</button></div>
-        <p role="status">{matching.length} matching exercises</p>
+          {Object.values(filters).some(Boolean) && <button type="button" className="ghost" onClick={() => { setFilters(initialFilters); setLimit(30); }}>Clear filters</button>}</div>
+        <p role="status" className="muted result-count">{matching.length} matching exercises</p>
         {groups.filter(([, items]) => items.length > 0).map(([label, items]) => <section key={label}>
           <h3>{label}</h3>
           <ul className="exercise-picker-results">{items.map((item) => <li key={item.id}>
-            <div><strong>{item.name}</strong><small>{item.muscle} · {item.equipment.join(", ")}</small></div>
-            <button type="button" className="secondary" aria-label={"Details for " + item.name} onClick={() => setDetail(item)}>Details</button>
+            <button type="button" className="exercise-picker-info" aria-label={"Details for " + item.name} onClick={() => setDetail(item)}>
+              <ExerciseThumbnail exercise={item} />
+              <span><strong>{item.name}</strong><small>{item.muscle} · {item.equipment.join(", ")}</small></span>
+            </button>
             <button type="button" aria-label={mode + " " + item.name} onClick={() => onAdd(item)}>{mode}</button>
           </li>)}</ul>
         </section>)}

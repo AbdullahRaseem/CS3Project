@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import FitnessCenterRounded from "@mui/icons-material/FitnessCenterRounded";
+import PauseRounded from "@mui/icons-material/PauseRounded";
+import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 import { demonstrationBase, demonstrationCredit, photoBase, photoCredit } from "../data/exerciseCatalog";
 import MachineFormDiagram, { illustratedMachineIds } from "./MachineFormDiagram";
 import "./ExerciseVisual.css";
@@ -31,7 +33,22 @@ export function ExerciseThumbnail({ exercise }) {
   </span>;
 }
 
+export function ExerciseStack({ ids, catalog, limit = 4 }) {
+  const items = ids.map((id) => catalog[id]).filter(Boolean);
+  return <span className="exercise-stack" aria-hidden="true">
+    {items.slice(0, limit).map((item) => <ExerciseThumbnail key={item.id} exercise={item} />)}
+    {items.length > limit && <span className="exercise-thumbnail exercise-stack-more">+{items.length - limit}</span>}
+  </span>;
+}
+
 export default function ExerciseVisual({ exercise }) {
+  const [playing, setPlaying] = useState(false);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => setStep((value) => value + 1), 950);
+    return () => clearInterval(timer);
+  }, [playing]);
   const wallSlide = exercise.id === "wall-slide";
   const machine = illustratedMachineIds.has(exercise.id);
   const usesPhotos = exercise.imageSource === "free-exercise-db";
@@ -40,11 +57,10 @@ export default function ExerciseVisual({ exercise }) {
   if (!frames.length) return null;
 
   return <section className="exercise-visual" aria-label="Exercise demonstration">
-    <h2>{frames.length > 1 ? "Compare the positions" : "Movement demonstration"}</h2>
-    <div className="exercise-visual-frames" data-count={frames.length}>
+    <div className={"exercise-visual-frames" + (playing ? " is-playing" : "")} data-count={frames.length}>
       {frames.map((frame, index) => {
         const label = exercise.name + " · " + frame.label;
-        return <figure key={frame.label}>
+        return <figure key={frame.label} data-active={step % frames.length === index}>
           <div className="exercise-visual-frame">
             {wallSlide ? <MovementDiagram end={index === 1} label={label} />
               : machine ? <MachineFormDiagram exerciseId={exercise.id} end={index === 1} label={label} />
@@ -54,6 +70,9 @@ export default function ExerciseVisual({ exercise }) {
         </figure>;
       })}
     </div>
+    {frames.length > 1 && <button type="button" className="exercise-play" aria-pressed={playing} onClick={() => setPlaying(!playing)}>
+      {playing ? <PauseRounded aria-hidden="true" /> : <PlayArrowRounded aria-hidden="true" />}{playing ? "Show side by side" : "Play movement"}
+    </button>}
     {machine && <small>Diagram shows the movement. Follow the setup instructions on your machine.</small>}
     {!wallSlide && !machine && <small>
       <a href={usesPhotos ? photoCredit : demonstrationCredit} rel="noreferrer" target="_blank">

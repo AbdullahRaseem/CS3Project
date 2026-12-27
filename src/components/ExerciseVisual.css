@@ -1,50 +1,62 @@
-.exercise-detail .exercise-visual { margin: 1rem 0; }
-.exercise-visual h2 { font-size: 1rem; }
+.exercise-visual { margin: 1rem 0; }
 .exercise-visual-frames {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(5px, 2vw, 12px);
-  max-width: 700px;
+  gap: 10px;
+  max-width: 620px;
 }
 .exercise-visual-frames[data-count="1"] { grid-template-columns: minmax(0, 340px); }
 .exercise-visual-frames figure {
   overflow: hidden;
   margin: 0;
-  border-radius: var(--gym-control-radius);
-  border: 1px solid var(--gym-border);
-  background: var(--gym-selected);
+  border-radius: 20px;
+  border: 1px solid var(--gym-divider);
+  background: #e9eff8;
+  color: #16263f;
 }
-.exercise-visual-frame {
-  display: grid;
-  align-items: center;
-  min-width: 0;
-  min-height: 80px;
-  aspect-ratio: 1;
-}
-.exercise-visual-frame img,
-.exercise-visual-frame canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.exercise-visual-frame p { padding: 0 0.65rem; font-size: 0.82rem; line-height: 1.4; }
-.exercise-visual figcaption { padding: 0.5rem; font-size: 0.83rem; text-align: center; }
-.exercise-visual small { display: inline-block; margin-top: 0.55rem; }
+.exercise-visual-frame { display: grid; align-items: center; min-width: 0; min-height: 80px; aspect-ratio: 1; }
+.exercise-visual-frame > :is(img, canvas, svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.exercise-visual-frame:has(> :is(canvas, svg)) { background: #13263f; }
+.exercise-visual-frame p { padding: 0 0.8rem; font-size: 0.85rem; line-height: 1.4; color: inherit; }
+.exercise-visual figcaption { padding: 0.45rem; font-size: 0.82rem; font-weight: 600; text-align: center; background: #0f1d33; color: var(--gym-text); }
+.exercise-visual small { display: block; margin-top: 0.55rem; color: var(--gym-muted); font-size: 0.78rem; }
 .exercise-visual a { color: var(--gym-accent); }
+
+/* Playing stacks the frames and fades between them. */
+.exercise-visual-frames.is-playing { grid-template-columns: minmax(0, 400px); }
+.exercise-visual-frames.is-playing figure { grid-area: 1 / 1; opacity: 0; transition: opacity 0.3s; }
+.exercise-visual-frames.is-playing figure[data-active="true"] { opacity: 1; }
+
+.exercise-visual .exercise-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--gym-border);
+  border-radius: 999px;
+  background: var(--gym-secondary);
+  color: var(--gym-text);
+  font-size: 0.9rem;
+  font-weight: 640;
+  cursor: pointer;
+}
 
 .exercise-thumbnail {
   display: grid;
-  flex: 0 0 40px;
+  flex: 0 0 46px;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
   overflow: hidden;
-  color: var(--gym-accent);
-  background: var(--gym-selected);
-  border: 1px solid var(--gym-border);
-  border-radius: 9px;
+  color: #234a80;
+  background: #e9eff8;
+  border-radius: 13px;
 }
-.exercise-thumbnail img { width: 100%; height: 100%; object-fit: contain; }
-.exercise-thumbnail svg { font-size: 18px; }
+.exercise-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.exercise-thumbnail svg { font-size: 20px; }
+.exercise-stack { display: flex; min-width: 0; }
+.exercise-stack .exercise-thumbnail { flex-basis: 40px; width: 40px; height: 40px; border: 2px solid #11264a; }
+.exercise-stack .exercise-thumbnail + .exercise-thumbnail { margin-left: -10px; }
+.exercise-stack .exercise-stack-more { background: #1d3b6b; color: var(--gym-text); font-size: 0.78rem; font-weight: 700; }

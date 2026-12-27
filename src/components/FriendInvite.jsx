@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import ContentCopyRounded from "@mui/icons-material/ContentCopyRounded";
+import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import LinkRounded from "@mui/icons-material/LinkRounded";
 import { onSnapshot } from "firebase/firestore";
 import { changeFriendInvite, currentInviteRef, inviteRef, inviteUrl, isInviteToken, lookupFriendInvite } from "../data/friendInvites";
 import { toggleFollow } from "../data/social";
+import { shareLink } from "../native";
 import "./FriendInvite.css";
 
 export default function FriendInvite({ user, profile, profileLoading, connection, selectContact, incoming, dismiss }) {
@@ -80,6 +81,15 @@ export default function FriendInvite({ user, profile, profileLoading, connection
     }, generate ? "Friend link ready to share." : "Friend link turned off.");
   }
 
+  async function shareInvite() {
+    try {
+      const result = await shareLink({ title: "Join me on GymFit", text: profile.name + " invited you to connect on GymFit.", url: link });
+      setStatus(result === "copied" ? "Link copied." : "");
+    } catch {
+      setStatus("Couldn’t open sharing. Select the link above and copy it.");
+    }
+  }
+
   function followInvite() {
     perform(async () => {
       const contact = await lookupFriendInvite(incoming);
@@ -89,7 +99,7 @@ export default function FriendInvite({ user, profile, profileLoading, connection
 
   return <section className="panel friend-invites" aria-labelledby="friend-invite-title">
     <header><span className="friend-invite-icon"><LinkRounded aria-hidden="true" /></span>
-      <div><h2 id="friend-invite-title">Friend links</h2><p>Send an invite to someone you know. Links expire after 7 days.</p></div>
+      <div><h2 id="friend-invite-title">Invite a friend</h2><p>Send a private link. It works for 7 days.</p></div>
     </header>
 
     {incoming && <section className="friend-invite-preview" aria-label="Received invite">
@@ -109,12 +119,11 @@ export default function FriendInvite({ user, profile, profileLoading, connection
       {link && <label>Your friend link<input type="text" readOnly value={link} onFocus={(event) => event.target.select()} /></label>}
       {isExpired && <p>Your last link expired. Generate a new one to share.</p>}
       <div className="actions">
-        {link && <button type="button" className="friend-invite-copy" disabled={busy} onClick={() =>
-          perform(() => navigator.clipboard.writeText(link), "Friend link copied.")}>
-          <ContentCopyRounded aria-hidden="true" />Copy friend link
+        {link && <button type="button" className="with-icon" disabled={busy} onClick={shareInvite}>
+          <IosShareRounded aria-hidden="true" />Share link
         </button>}
-        <button type="button" className={link ? "secondary" : undefined} disabled={busy || (token === undefined && !linkError)} onClick={() => updateLink(true)}>{link ? "Replace link" : "Generate friend link"}</button>
-        {link && <button type="button" className="secondary" disabled={busy} onClick={() => updateLink(false)}>Turn off link</button>}
+        <button type="button" className={link ? "secondary" : undefined} disabled={busy || (token === undefined && !linkError)} onClick={() => updateLink(true)}>{link ? "Replace" : "Create invite link"}</button>
+        {link && <button type="button" className="secondary" disabled={busy} onClick={() => updateLink(false)}>Turn off</button>}
       </div>
     </div> : !profileLoading && !incoming && <p>Set a nickname in People to create your link.</p>}
     {(status || linkError) && <p role="status">{status || linkError}</p>}

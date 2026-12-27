@@ -1,6 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { getAuth, indexedDBLocalPersistence, initializeAuth } from "firebase/auth";
+import { Capacitor } from "@capacitor/core";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -26,4 +27,11 @@ const app = getApps().length > 0
   : initializeApp(firebaseConfig);
 
 export const db = getFirestore(app);
-export const auth = getAuth(app);
+// Native web views can't load the popup helper that getAuth() sets up, so name the storage directly.
+export const auth = Capacitor.isNativePlatform()
+  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+  : getAuth(app);
+
+// Where shared links point. Native builds have no public address of their own.
+export const publicAppUrl = import.meta.env.VITE_PUBLIC_APP_URL
+  || (Capacitor.isNativePlatform() ? `https://${firebaseConfig.authDomain}/` : "");

@@ -12,7 +12,7 @@ export default function SharedWorkoutTargets({ routine }) {
       const { sets, amount } = exerciseTarget(routine, id);
       const unit = exerciseUnit(id);
       const target = Number.isFinite(sets) && Number.isFinite(amount)
-        ? `${sets} ${sets === 1 ? "set" : "sets"} × ${amount} ${amount === 1 ? unit.toLowerCase().slice(0, -1) : unit.toLowerCase()}`
+        ? `${sets} × ${amount} ${amount === 1 ? unit.toLowerCase().slice(0, -1) : unit.toLowerCase()}`
         : "Target unavailable";
       return <li key={index}><strong>{exercise?.name ?? "Exercise"}</strong><span>{target}</span></li>;
     })}

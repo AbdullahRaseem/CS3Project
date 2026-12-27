@@ -1,8 +1,20 @@
 import { useEffect, useState } from "react";
-import { clock, exerciseUnit, localDay, makeId } from "../data/planner";
+import AddRounded from "@mui/icons-material/AddRounded";
+import CheckRounded from "@mui/icons-material/CheckRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
+import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRounded";
+import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
+import TimerOutlined from "@mui/icons-material/TimerOutlined";
+import { exerciseUnit, localDay, makeId, volume } from "../data/planner";
+import { readWorkoutProgress, saveWorkoutProgress } from "../data/activeWorkout";
+import { bestWeight } from "../data/training";
 import { exerciseTarget } from "../data/workoutPlans";
+import { alertFeedback, tapFeedback } from "../native";
 import ExercisePicker from "./ExercisePicker";
 import MovementGuide from "./MovementGuide";
+import Sheet from "./Sheet";
+import { Elapsed, RestBar, StopwatchTime } from "./Timers";
 import { ExerciseThumbnail } from "./ExerciseVisual";
 
 function makeSets(routine, item) {
@@ -12,33 +24,55 @@ function makeSets(routine, item) {
   }));
 }
 
-export default function WorkoutLogger({ session, history, finish, cancel, catalog, onCreate, minimize }) {
+const validSet = ({ amount, weight }) => Number.isInteger(Number(amount)) && Number(amount) >= 1 && Number(amount) <= 9999
+  && Number.isFinite(Number(weight)) && Number(weight) >= 0 && Number(weight) <= 9999;
+
+export default function WorkoutLogger({ uid, session, history, finish, cancel, catalog, onCreate, minimize }) {
   const { routine, started, gym } = session;
-  const [now, setNow] = useState(Date.now);
-  const [restUntil, setRestUntil] = useState(0);
-  const [autoRest, setAutoRest] = useState(true);
-  const [lastRest, setLastRest] = useState(() => exerciseTarget(routine, routine.exercises[0]).rest);
-  const [notes, setNotes] = useState("");
-  const [ids, setIds] = useState(routine.exercises);
-  const [sets, setSets] = useState(() => routine.exercises.flatMap((id) => makeSets(routine, { id })));
+  const [saved] = useState(() => readWorkoutProgress(uid, started));
+  const [rest, setRest] = useState(saved?.rest ?? { until: 0, total: 60 });
+  const [autoRest, setAutoRest] = useState(saved?.autoRest ?? true);
+  const [notes, setNotes] = useState(saved?.notes ?? "");
+  const [ids, setIds] = useState(saved?.ids ?? routine.exercises);
+  const [sets, setSets] = useState(() => saved?.sets ?? routine.exercises.flatMap((id) => makeSets(routine, { id })));
+  const [watch, setWatch] = useState(saved?.watch ?? { started: null, elapsed: 0 });
   const [collapsed, setCollapsed] = useState([]);
   const [guide, setGuide] = useState(null);
-  const [watch, setWatch] = useState({ started: null, elapsed: 0 });
   const [picker, setPicker] = useState(null);
+  const [optionsId, setOptionsId] = useState("");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [notice, setNotice] = useState("");
+  const done = sets.filter((set) => set.done);
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(timer);
-  }, []);
+    saveWorkoutProgress(uid, { started, ids, sets, notes, rest, autoRest, watch });
+  }, [uid, started, ids, sets, notes, rest, autoRest, watch]);
 
-  const watchMs = Math.max(0, watch.elapsed + (watch.started === null ? 0 : now - watch.started));
-  const done = sets.filter((set) => set.done);
-  const restLeft = Math.max(0, Math.ceil((restUntil - now) / 1000));
+  // End the countdown once, even if the phone slept through it.
+  useEffect(() => {
+    if (!rest.until) return;
+    const timer = setTimeout(() => {
+      alertFeedback();
+      setRest((current) => ({ ...current, until: 0 }));
+      setNotice("Rest is over. Start your next set.");
+    }, Math.max(0, rest.until - Date.now()));
+    return () => clearTimeout(timer);
+  }, [rest.until]);
+
+  function startRest(seconds) {
+    setRest({ until: seconds > 0 ? new Date().getTime() + seconds * 1000 : 0, total: seconds });
+  }
+
+  function adjustRest(seconds) {
+    setRest((current) => {
+      const left = Math.max(0, current.until - Date.now()) + seconds * 1000;
+      return left > 0 ? { until: Date.now() + left, total: Math.max(current.total, left / 1000) } : { ...current, until: 0 };
+    });
+  }
 
   function toggleStopwatch() {
     const time = new Date().getTime();
-    setNow(time);
     setWatch((current) => current.started === null
       ? { ...current, started: time }
       : { started: null, elapsed: current.elapsed + time - current.started });
@@ -57,75 +91,71 @@ export default function WorkoutLogger({ session, history, finish, cancel, catalo
       setIds([...ids, item.id]);
       setSets([...sets, ...makeSets(routine, item)]);
     }
-    setNotice(item.name + " added.");
+    setNotice("");
     setPicker(null);
   }
 
-  function complete(set, target) {
-    if (!set.done) {
-      const amount = Number(set.amount);
-      const weight = Number(set.weight);
-      if (!Number.isInteger(amount) || amount < 1 || amount > 9999 || !Number.isFinite(weight) || weight < 0 || weight > 9999) {
-        setNotice("Enter a valid target and weight before marking the set done.");
-        return;
-      }
-      setLastRest(target.rest);
-      if (autoRest) setRestUntil(target.rest ? new Date().getTime() + target.rest * 1000 : 0);
+  function complete(set, target, previous) {
+    if (set.done) {
+      change(set.id, { done: false });
+      return;
     }
-    change(set.id, { done: !set.done });
+    // An empty weight takes the value shown from last time.
+    const weight = set.weight === "" && previous?.weight ? previous.weight : set.weight;
+    if (!validSet({ ...set, weight })) {
+      setNotice("Enter a whole number of reps and a weight of 0 or more, then mark the set done.");
+      return;
+    }
+    tapFeedback();
+    change(set.id, { done: true, weight });
     setNotice("");
+    if (autoRest) startRest(target.rest);
   }
 
-  function save(event) {
+  function requestFinish(event) {
     event.preventDefault();
     if (!done.length) return;
+    if (!done.every(validSet)) {
+      setNotice("Check the reps and weights on your completed sets.");
+      return;
+    }
+    setFinishing(true);
+  }
+
+  function save(keepRoutine) {
     const logged = done.map((set) => ({
       ...set, weight: Number(set.weight), amount: Number(set.amount), unit: exerciseUnit(set.exercise, catalog),
     }));
-    if (logged.some((set) => !Number.isInteger(set.amount) || set.amount < 1 || set.amount > 9999 ||
-      !Number.isFinite(set.weight) || set.weight < 0 || set.weight > 9999)) {
-      setNotice("Check the targets and weights for your completed sets.");
-      return;
-    }
+    const now = new Date().getTime();
     finish({
-      id: makeId(), name: routine.name, gym, day: localDay(), created: Date.now(),
-      duration: Math.floor((Date.now() - started) / 1000), sets: logged, notes: notes.trim(),
-    });
+      id: makeId(), name: routine.name, gym, day: localDay(), created: now,
+      duration: Math.floor((now - started) / 1000), sets: logged, notes: notes.trim(),
+    }, keepRoutine ? {
+      id: makeId(), name: keepRoutine, gym: "", sets: 3, reps: 10, rest: 60, exercises: [...new Set(logged.map((set) => set.exercise))],
+      targets: Object.fromEntries([...new Set(logged.map((set) => set.exercise))].map((id) => {
+        const own = logged.filter((set) => set.exercise === id);
+        return [id, { sets: Math.min(10, own.length), amount: Math.min(180, own[0].amount), rest: exerciseTarget(routine, id).rest }];
+      })),
+    } : null);
   }
 
+  const options = ids.includes(optionsId) ? optionsId : "";
+  const optionsLocked = sets.some((set) => set.exercise === options && set.done);
+
   return <main className="workout-logger">
-    <form id="active-workout" onSubmit={save} noValidate>
+    <form id="active-workout" onSubmit={requestFinish} noValidate>
       <header className="logger-header">
-        <div><h1>{routine.name}</h1><small>{done.length} of {sets.length} sets logged</small></div>
-        <div className="logger-times">
-          <div><span>Elapsed</span><strong role="timer" aria-label="Workout elapsed time">{clock(Math.max(0, Math.floor((now - started) / 1000)))}</strong></div>
-          <div><span>Rest</span><strong role="timer" aria-label="Rest countdown">{clock(restLeft)}</strong></div>
-        </div>
-        <div className="actions">
-          <button disabled={!done.length}>Finish workout</button>
-          <button type="button" className="secondary" onClick={minimize}>Minimize</button>
-        </div>
+        <button type="button" className="secondary icon-button" onClick={minimize} aria-label="Minimize workout"><KeyboardArrowDownRounded aria-hidden="true" /></button>
+        <div className="logger-title"><h1>{routine.name}</h1><small><Elapsed since={started} /> · {done.length} of {sets.length} sets</small></div>
+        <button disabled={!done.length}>Finish</button>
+        <div className="logger-progress" aria-hidden="true"><span style={{ transform: `scaleX(${sets.length ? done.length / sets.length : 0})` }} /></div>
       </header>
-      <section className="panel logger-notes">
-        <div className="stopwatch-panel">
-          <div><span>Stopwatch</span><strong role="timer" aria-label="Stopwatch time">{clock(Math.floor(watchMs / 1000))}</strong></div>
-          <div className="actions">
-            <button type="button" className="secondary" onClick={toggleStopwatch}>{watch.started === null ? watch.elapsed ? "Resume stopwatch" : "Start stopwatch" : "Pause stopwatch"}</button>
-            <button type="button" className="secondary" disabled={!watchMs && watch.started === null}
-              onClick={() => setWatch({ started: null, elapsed: 0 })}>Reset stopwatch</button>
-          </div>
-        </div>
-        <label>Workout notes<textarea placeholder="Add a note about this session" maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
-        <div className="actions">
-          <button type="button" className="secondary" disabled={!lastRest} onClick={() => setRestUntil(Date.now() + lastRest * 1000)}>Start rest</button>
-          <button type="button" className="secondary" disabled={!restLeft} onClick={() => setRestUntil(0)}>Clear rest</button>
-          <details className="logger-settings">
-            <summary>Logger settings</summary>
-            <label className="check"><input type="checkbox" checked={autoRest} onChange={(event) => setAutoRest(event.target.checked)} />Start rest when I log a set</label>
-          </details>
-        </div>
-      </section>
+
       <p role="status" className="logger-notice">{notice}</p>
+      {!ids.length && <div className="panel empty-state"><h2>Add your first exercise</h2>
+        <p>Search the library and log sets as you go.</p>
+        <button type="button" className="with-icon" onClick={() => setPicker({})}><AddRounded aria-hidden="true" />Add exercise</button></div>}
+
       {ids.map((id) => {
         const item = catalog[id];
         const unit = exerciseUnit(id, catalog);
@@ -133,72 +163,129 @@ export default function WorkoutLogger({ session, history, finish, cancel, catalo
         const current = sets.filter((set) => set.exercise === id);
         const target = exerciseTarget(routine, id);
         const closed = collapsed.includes(id);
-        const hasCompleted = current.some((set) => set.done);
-        return <section className="logger-exercise" key={id}>
+        const exerciseName = item?.name ?? id;
+        const allDone = current.length > 0 && current.every((set) => set.done);
+        return <section className={"logger-exercise" + (allDone ? " is-complete" : "")} key={id}>
           <header>
-            <div className="logger-exercise-heading">
-              <button type="button" className="logger-exercise-name" disabled={!item}
-                onClick={() => setGuide(item)} aria-label={"View guide for " + (item?.name ?? id)}>
-                {item && <ExerciseThumbnail exercise={item} />}
-                <span className="logger-exercise-copy">
-                  <strong>{item?.name ?? id}</strong>
-                  <span className="logger-muscle">{item?.muscle ?? "Exercise"} · How to do it</span>
-                </span>
-              </button>
-              <button type="button" className="secondary" aria-expanded={!closed} onClick={() => setCollapsed(closed
-                ? collapsed.filter((entry) => entry !== id) : [...collapsed, id])}>{closed ? "Show sets" : "Hide sets"}</button>
-            </div>
-            <details className="logger-exercise-options">
-              <summary aria-label={"Options for " + (item?.name ?? id)}>Options</summary>
-              <div className="actions">
-                <button type="button" className="secondary" disabled={hasCompleted} onClick={() => setPicker({ replaceId: id })}>Swap exercise</button>
-                <button type="button" className="secondary" disabled={hasCompleted} onClick={() => {
-                  setIds(ids.filter((entry) => entry !== id));
-                  setSets(sets.filter((set) => set.exercise !== id));
-                }}>Remove exercise</button>
-              </div>
-              {hasCompleted && <small>Undo completed sets before swapping or removing this exercise.</small>}
-            </details>
+            <button type="button" className="logger-exercise-name" disabled={!item}
+              onClick={() => setGuide(item)} aria-label={"Form guide for " + exerciseName}>
+              {item && <ExerciseThumbnail exercise={item} />}
+              <span className="logger-exercise-copy">
+                <strong>{exerciseName}</strong>
+                <span className="logger-muscle">{item?.muscle ?? "Exercise"} · View form</span>
+              </span>
+            </button>
+            <button type="button" className="ghost icon-button" onClick={() => setOptionsId(id)} aria-label={"Options for " + exerciseName}><MoreHorizRounded aria-hidden="true" /></button>
+            <button type="button" className={"ghost icon-button logger-collapse" + (closed ? " is-closed" : "")} aria-expanded={!closed}
+              aria-label={(closed ? "Show sets for " : "Hide sets for ") + exerciseName}
+              onClick={() => setCollapsed(closed ? collapsed.filter((entry) => entry !== id) : [...collapsed, id])}><ExpandMoreRounded aria-hidden="true" /></button>
           </header>
           <div hidden={closed} className="logger-exercise-body">
             <div className="logger-set-grid logger-set-head" aria-hidden="true">
-              <span>Set</span><span>Previous</span><span>{unit === "Minutes" ? "—" : "Weight"}</span><span>{unit}</span><span>Done</span><span />
+              <span>Set</span><span>Last time</span><span>{unit === "Minutes" ? "" : "lb"}</span><span>{unit}</span><span /><span />
             </div>
             {current.map((set, index) => {
               const prev = previous[index];
-              const exerciseName = item?.name ?? id;
               return <div className={`logger-set-grid logger-set${set.done ? " is-done" : ""}`} key={set.id}>
                 <strong>{index + 1}</strong>
-                <small className="logger-previous">{prev ? (prev.weight ? prev.weight + " × " : "") + prev.amount : "—"}</small>
-                {unit === "Minutes" ? <span aria-hidden="true">—</span> : <input type="number" min="0" max="9999" step="any" placeholder="lb"
+                <small className="logger-previous">{prev ? (prev.weight ? prev.weight + " × " : "") + prev.amount : "–"}</small>
+                {unit === "Minutes" ? <span /> : <input type="number" inputMode="decimal" min="0" max="9999" step="any" placeholder={prev?.weight || "0"}
                   value={set.weight} aria-label={`${exerciseName} set ${index + 1} weight in pounds`}
+                  onFocus={(event) => event.target.select()}
                   onChange={(event) => change(set.id, { weight: event.target.value })} />}
-                <input type="number" min="1" max="9999" value={set.amount}
+                <input type="number" inputMode="numeric" min="1" max="9999" value={set.amount}
                   aria-label={`${exerciseName} set ${index + 1} ${unit.toLowerCase()}`}
+                  onFocus={(event) => event.target.select()}
                   onChange={(event) => change(set.id, { amount: event.target.value })} />
                 <button type="button" className="logger-done" aria-pressed={set.done} aria-label={`Mark ${exerciseName} set ${index + 1} done`}
-                  onClick={() => complete(set, target)}>{set.done ? "✓" : "○"}</button>
-                <button type="button" className="secondary logger-remove" aria-label={`Remove ${exerciseName} set ${index + 1}`} onClick={() => {
+                  onClick={() => complete(set, target, prev)}><CheckRounded aria-hidden="true" /></button>
+                <button type="button" className="ghost logger-remove" aria-label={`Remove ${exerciseName} set ${index + 1}`} onClick={() => {
                   if (!set.done || window.confirm("Remove this completed set from the workout?")) setSets(sets.filter((entry) => entry.id !== set.id));
-                }}>×</button>
+                }}><CloseRounded aria-hidden="true" /></button>
               </div>;
             })}
-            <button type="button" className="secondary logger-add-set" onClick={() => setSets([...sets, {
+            <button type="button" className="secondary logger-add-set with-icon" onClick={() => setSets([...sets, {
               id: makeId(), exercise: id, weight: current.at(-1)?.weight ?? "", amount: current.at(-1)?.amount || target.amount, done: false,
-            }])}>＋ Add set</button>
+            }])}><AddRounded aria-hidden="true" />Add set</button>
           </div>
         </section>;
       })}
-      <div className="actions">
-        <button type="button" onClick={() => setPicker({})}>Add exercise</button>
-        <button type="button" className="secondary" onClick={() => {
-          if (window.confirm("Discard this workout?")) cancel();
+      <div className="logger-footer">
+        {ids.length > 0 && <button type="button" className="secondary with-icon" onClick={() => setPicker({})}><AddRounded aria-hidden="true" />Add exercise</button>}
+        <button type="button" className="secondary with-icon" onClick={() => setToolsOpen(true)}><TimerOutlined aria-hidden="true" />Timers and notes</button>
+        <button type="button" className="ghost is-danger" onClick={() => {
+          if (window.confirm("Discard this workout? Logged sets will be lost.")) cancel();
         }}>Discard workout</button>
       </div>
-      <details className="logger-help"><summary>How to log a set</summary><p>Enter the weight and target you completed, then mark the set done. Previous values come from your last logged workout for that exercise.</p></details>
     </form>
+
+    {rest.until > 0 && <RestBar until={rest.until} total={rest.total} onAdjust={adjustRest} onSkip={() => setRest({ ...rest, until: 0 })} />}
+
     {guide && <MovementGuide initialExercise={guide} catalog={catalog} close={() => setGuide(null)} />}
     {picker && <ExercisePicker exercises={Object.values(catalog)} history={history} excluded={ids}
       onCreate={onCreate} onAdd={addExercise} mode={picker.replaceId ? "Swap" : "Add"} onClose={() => setPicker(null)} />}
+
+    {options && <Sheet title={catalog[options]?.name ?? "Exercise"} onClose={() => setOptionsId("")}>
+      <div className="menu-list">
+        <button type="button" onClick={() => { setOptionsId(""); setGuide(catalog[options]); }} disabled={!catalog[options]}>View form guide</button>
+        <button type="button" onClick={() => { setOptionsId(""); startRest(exerciseTarget(routine, options).rest); }}>Start a {exerciseTarget(routine, options).rest}s rest</button>
+        <button type="button" disabled={optionsLocked} onClick={() => { setOptionsId(""); setPicker({ replaceId: options }); }}>Swap exercise</button>
+        <button type="button" className="is-danger" disabled={optionsLocked} onClick={() => {
+          setOptionsId("");
+          setIds(ids.filter((entry) => entry !== options));
+          setSets(sets.filter((set) => set.exercise !== options));
+        }}>Remove exercise</button>
+        {optionsLocked && <p>Undo its completed sets first to swap or remove this exercise.</p>}
+      </div>
+    </Sheet>}
+
+    {toolsOpen && <Sheet title="Timers and notes" onClose={() => setToolsOpen(false)}>
+      <section className="stopwatch-panel">
+        <div><span>Stopwatch</span><StopwatchTime watch={watch} /></div>
+        <div className="actions">
+          <button type="button" onClick={toggleStopwatch}>{watch.started === null ? watch.elapsed ? "Resume" : "Start" : "Pause"}</button>
+          <button type="button" className="secondary" disabled={!watch.elapsed && watch.started === null}
+            onClick={() => setWatch({ started: null, elapsed: 0 })}>Reset</button>
+        </div>
+      </section>
+      <h3>Rest timer</h3>
+      <div className="actions">{[30, 60, 90, 120, 180].map((seconds) => <button type="button" className="secondary" key={seconds}
+        onClick={() => { startRest(seconds); setToolsOpen(false); }}>{seconds}s</button>)}</div>
+      <label className="check"><input type="checkbox" checked={autoRest} onChange={(event) => setAutoRest(event.target.checked)} />Start resting when I complete a set</label>
+      <label className="sheet-field">Workout notes<textarea placeholder="How did it feel?" maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+    </Sheet>}
+
+    {finishing && <FinishSheet routine={routine} started={started} done={done} remaining={sets.length - done.length} history={history} catalog={catalog}
+      notes={notes} setNotes={setNotes} onSave={save} onClose={() => setFinishing(false)} />}
   </main>;
+}
+
+function FinishSheet({ routine, started, done, remaining, history, catalog, notes, setNotes, onSave, onClose }) {
+  const [now] = useState(Date.now);
+  const [keep, setKeep] = useState(false);
+  const [name, setName] = useState("");
+  const logged = done.map((set) => ({ ...set, weight: Number(set.weight), amount: Number(set.amount), unit: exerciseUnit(set.exercise, catalog) }));
+  const bests = [...new Set(logged.map((set) => set.exercise))].flatMap((id) => {
+    const weight = Math.max(...logged.filter((set) => set.exercise === id).map((set) => set.weight));
+    const before = bestWeight(history, id);
+    return before > 0 && weight > before ? [{ id, weight, before }] : [];
+  });
+  const quick = routine.exercises.length === 0;
+  return <Sheet title="Finish workout" onClose={onClose} className="finish-sheet" footer={<>
+    <button type="button" disabled={keep && !name.trim()} onClick={() => onSave(keep ? name.trim() : "")}>Save workout</button>
+    <button type="button" className="secondary" onClick={onClose}>Keep training</button></>}>
+    <dl className="finish-figures">
+      <div><dt>Time</dt><dd>{Math.max(1, Math.round((now - started) / 60000))} <small>min</small></dd></div>
+      <div><dt>Sets</dt><dd>{done.length}</dd></div>
+      <div><dt>Volume</dt><dd>{Math.round(volume(logged)).toLocaleString()} <small>lb</small></dd></div>
+    </dl>
+    {bests.length > 0 && <section className="finish-bests"><h3>New best {bests.length === 1 ? "weight" : "weights"}</h3>
+      {bests.map(({ id, weight, before }) => <p key={id}><strong>{catalog[id]?.name ?? id}</strong><span>{before} → {weight} lb</span></p>)}</section>}
+    {remaining > 0 && <p className="muted">{remaining} unfinished {remaining === 1 ? "set" : "sets"} won’t be saved.</p>}
+    <label className="sheet-field">Notes<textarea placeholder="How did it feel?" maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+    {quick && <>
+      <label className="check"><input type="checkbox" checked={keep} onChange={(event) => setKeep(event.target.checked)} />Also save these exercises as a routine</label>
+      {keep && <label className="sheet-field">Routine name<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} /></label>}
+    </>}
+  </Sheet>;
 }

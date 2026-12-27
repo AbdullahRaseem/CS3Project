@@ -1,5 +1,6 @@
 import { doc, getDocFromServer, runTransaction, serverTimestamp, Timestamp } from "firebase/firestore";
-import { db } from "../firebase";
+import { db, publicAppUrl } from "../firebase";
+import { makeId } from "./id";
 
 const inviteKey = "invite";
 const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -12,8 +13,16 @@ export function incomingInviteToken() {
   return params.get(inviteKey) ?? "";
 }
 
+// Accepts a pasted invite link or the bare token from it.
+export function inviteTokenFrom(text) {
+  const value = text.trim();
+  if (isInviteToken(value)) return value;
+  const token = value.match(/[#&?]invite=([0-9a-f]{32})(?![0-9a-f])/)?.[1];
+  return token ?? "";
+}
+
 export function inviteUrl(token) {
-  const url = new URL(window.location.href);
+  const url = new URL(publicAppUrl || window.location.href);
   url.search = "";
   url.hash = new URLSearchParams({ [inviteKey]: token }).toString();
   return url.href;
@@ -40,7 +49,7 @@ export async function changeFriendInvite(uid, generate) {
       transaction.delete(pointer);
       return null;
     }
-    const token = crypto.randomUUID().replaceAll("-", "");
+    const token = makeId().replaceAll("-", "");
     transaction.set(inviteRef(token), {
       owner: uid,
       created: serverTimestamp(),

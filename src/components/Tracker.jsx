@@ -1,6 +1,10 @@
 import { useState } from "react";
+import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import { filterExercises } from "../data/exercises";
 import { dateLabel, exerciseUnit, localDay, makeId, starterRoutines, volume } from "../data/planner";
+import { weeklyTraining } from "../data/training";
+import { BarChart, TrendChart } from "./Charts";
 
 export default function Tracker({ page, data, update, today, initialDay = today, start, gym, catalog }) {
   const [selected, setSelected] = useState(initialDay);
@@ -9,6 +13,7 @@ export default function Tracker({ page, data, update, today, initialDay = today,
   const [notice, setNotice] = useState("");
   const [movement, setMovement] = useState("push-up");
   const [movementQuery, setMovementQuery] = useState("");
+  const [historyCount, setHistoryCount] = useState(15);
   const [year, index] = [month.getFullYear(), month.getMonth()];
   const date = (day) => localDay(new Date(year, index, day));
   const days = Array.from({ length: new Date(year, index + 1, 0).getDate() }, (_, i) => date(i + 1));
@@ -56,19 +61,23 @@ export default function Tracker({ page, data, update, today, initialDay = today,
     update({ [key]: data[key].filter((item) => item.id !== id) });
   }
 
-  if (page === "Calendar") return <main><h1>Training calendar</h1><div className="planner-grid calendar-layout">
+  if (page === "Calendar") return <main><h1>Calendar</h1><div className="planner-grid calendar-layout">
     <section className="panel">
-      <div className="calendar-heading"><button className="secondary" aria-label="Previous month" onClick={() => setMonth(new Date(year, index - 1, 1))}>←</button>
+      <div className="calendar-heading"><button type="button" className="secondary icon-button" aria-label="Previous month" onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeftRounded aria-hidden="true" /></button>
         <h2>{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
-        <button className="secondary" aria-label="Next month" onClick={() => setMonth(new Date(year, index + 1, 1))}>→</button></div>
+        <button type="button" className="secondary icon-button" aria-label="Next month" onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRightRounded aria-hidden="true" /></button></div>
       <div className="calendar-grid">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => <small key={day}>{day}</small>)}
         {Array.from({ length: new Date(year, index, 1).getDay() }, (_, i) => <span key={i} />)}
         {days.map((day) => {
-          const count = [...data.scheduled, ...data.tasks, ...data.history].filter((item) => item.day === day).length;
-          return <button className="secondary" key={day} aria-label={`${day}, ${count} entries`} aria-pressed={selected === day} onClick={() => { setSelected(day); setNotice(""); }}>{Number(day.slice(-2))}{count > 0 && <b>•</b>}</button>;
+          const marks = [["done", "workout logged", data.history], ["planned", "workout planned", data.scheduled], ["task", "task", data.tasks.filter((item) => !item.done)]]
+            .filter(([, , items]) => items.some((item) => item.day === day));
+          return <button type="button" key={day} aria-label={[dateLabel(day), ...marks.map(([, label]) => label)].join(", ")} aria-pressed={selected === day}
+            aria-current={day === today ? "date" : undefined} onClick={() => { setSelected(day); setNotice(""); }}>
+            {Number(day.slice(-2))}<span className="calendar-dots" aria-hidden="true">{marks.map(([kind]) => <i key={kind} className={"dot-" + kind} />)}</span></button>;
         })}
       </div>
+      <div className="calendar-key"><span><i className="dot-done" />Logged</span><span><i className="dot-planned" />Planned</span><span><i className="dot-task" />Open task</span></div>
     </section>
     <section className="panel"><h2>{dateLabel(selected)}</h2>
       <label>Jump to date<input type="date" value={selected} onChange={(event) => {
@@ -86,7 +95,7 @@ export default function Tracker({ page, data, update, today, initialDay = today,
       })}
       {data.history.filter((item) => item.day === selected).map((item) => <p key={item.id}>✓ {item.name}</p>)}
     </section></div>
-    <section className="panel"><h2>To-do list · {dateLabel(selected)}</h2><form className="actions" onSubmit={(e) => add(e, "tasks", { day: selected, done: false })}>
+    <section className="panel"><h2>Tasks for {dateLabel(selected)}</h2><form className="actions" onSubmit={(e) => add(e, "tasks", { day: selected, done: false })}>
       <input name="name" placeholder="New task" aria-label="New task" required maxLength={120} /><button>Add task</button></form>
       {data.tasks.filter((item) => item.day === selected).map((item) => <div className="planner-row" key={item.id}>
         <label className="check"><input type="checkbox" checked={item.done} onChange={() => update({ tasks: data.tasks.map((entry) => entry.id === item.id ? { ...entry, done: !entry.done } : entry) })} />{item.name}</label>
@@ -103,38 +112,55 @@ export default function Tracker({ page, data, update, today, initialDay = today,
     const weighted = exerciseUnit(current, catalog) === "Reps" && data.history.some((workout) => workout.sets.some((set) => set.exercise === current && set.weight > 0));
     return [{ id: entry.id, day: entry.day, amount: Math.max(...sets.map((set) => weighted ? set.weight : set.amount)), unit: weighted ? "lb" : exerciseUnit(current, catalog).toLowerCase() }];
   });
-  const recent = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(today + "T12:00:00");
-    day.setDate(day.getDate() - 6 + i);
-    const key = localDay(day);
-    return [key, data.history.filter((entry) => entry.day === key).length];
-  });
-  const best = Math.max(1, ...points.map((item) => item.amount));
-
-  const weeklyTotal = recent.reduce((sum, [, count]) => sum + count, 0);
+  const weeks = weeklyTraining(data.history, today);
   const totalVolume = data.history.reduce((sum, entry) => sum + volume(entry.sets), 0);
   const totalSets = data.history.reduce((sum, entry) => sum + entry.sets.length, 0);
 
   return <main><h1>Progress</h1>
     <div className="planner-stats">
-      <article><span>Workouts in last 7 days</span><strong>{weeklyTotal}</strong></article>
-      <article><span>Completed sets</span><strong>{totalSets}</strong></article>
-      <article><span>Total training volume</span><strong>{Math.round(totalVolume).toLocaleString()} <small>lb</small></strong></article>
+      <article><span>Workouts this week</span><strong>{weeks.at(-1).workouts}</strong></article>
+      <article><span>All-time sets</span><strong>{totalSets.toLocaleString()}</strong></article>
+      <article><span>All-time volume</span><strong>{Math.round(totalVolume).toLocaleString()} <small>lb</small></strong></article>
     </div>
     <div className="planner-grid">
-      <section className="panel"><h2>Progressive overload</h2>
+      <section className="panel"><h2>Strength over time</h2>
         {recorded.length ? <>
           <label>Exercise<select value={current} onChange={(e) => setExercise(e.target.value)}>{recorded.map((id) => <option value={id} key={id}>{catalog[id]?.name ?? id}</option>)}</select></label>
-          <p>Personal best: {Math.max(...points.map((item) => item.amount))} {points[0].unit}
-            {points.length > 1 && <> · Last session: {points.at(-1).amount} {points[0].unit}</>}</p>
-          {points.slice(-8).map((item) => <div className="chart-row" key={item.id}><span>{dateLabel(item.day)}</span><meter min={0} max={best} value={item.amount} aria-label={dateLabel(item.day)} /><strong>{item.amount} {item.unit}</strong></div>)}
-        </> : <p>Log a workout to see exercise history and personal bests.</p>}
-        <h3>Last 7 days</h3>
-        {recent.map(([day, count]) => <div className="chart-row" key={day}><span>{dateLabel(day)}</span><meter min={0} max={Math.max(1, ...recent.map(([, value]) => value))} value={count} aria-label={dateLabel(day)} /><strong>{count}</strong></div>)}
+          <p>{points[0].unit === "lb" ? "Heaviest set" : "Best set"} each session. Personal best: {Math.max(...points.map((item) => item.amount)).toLocaleString()} {points[0].unit}.</p>
+          <TrendChart key={current} rows={points.slice(-12).map((item) => ({ id: item.id, day: item.day, value: item.amount }))} unit={points[0].unit}
+            label={(catalog[current]?.name ?? current) + " best set by session"} />
+        </> : <p>Log a workout to see your progress on each exercise.</p>}
+      </section>
+      <section className="panel"><h2>Weekly volume</h2>
+        {totalVolume > 0 ? <><p>Weight × reps, last 8 weeks.</p>
+          <BarChart rows={weeks.map((week) => ({ id: week.day, day: week.day, value: Math.round(week.volume) }))} unit="lb" label="Training volume per week" /></>
+          : <p>Weighted sets add up here week by week.</p>}
       </section>
       <HeatMap catalog={catalog} history={data.history} />
+      <section className="panel"><h2>Goals</h2>
+        {data.goals.length > 0 && <p>{data.goals.filter((item) => item.done).length} of {data.goals.length} complete</p>}
+        <form className="stack" onSubmit={(e) => add(e, "goals", { done: false })}>
+          <label>New goal<input name="name" placeholder="Squat 200 lb" maxLength={120} required /></label>
+          <label>Target date (optional)<input type="date" name="deadline" /></label>
+          <button className="secondary">Add goal</button>
+        </form>
+        {data.goals.map((item) => <div className="planner-row" key={item.id}>
+          <label className="check"><input type="checkbox" checked={item.done} onChange={() => update({ goals: data.goals.map((entry) => entry.id === item.id ? { ...entry, done: !entry.done } : entry) })} />{item.name} {item.deadline && `· ${dateLabel(item.deadline)}`}</label>
+          <button type="button" className="ghost" onClick={() => remove("goals", item.id)}>Remove</button>
+        </div>)}
+      </section>
     </div>
-    <form className="panel" onSubmit={logWorkout}><h2>Log completed sets</h2>
+    <section className="panel"><h2>Workout history</h2>{!data.history.length && <p>No workouts logged yet.</p>}
+      {data.history.slice(0, historyCount).map((entry) => <details className="history-entry" key={entry.id}><summary><strong>{entry.name}</strong>
+        <small>{dateLabel(entry.day)}{entry.duration > 0 ? ` · ${Math.max(1, Math.round(entry.duration / 60))} min` : ""}</small></summary>
+        <p>{[data.gyms.find((place) => place.id === entry.gym)?.name, `${entry.sets.length} sets`, volume(entry.sets) > 0 ? `${Math.round(volume(entry.sets)).toLocaleString()} lb volume` : ""].filter(Boolean).join(" · ")}</p>
+        <ul className="history-sets">{[...new Set(entry.sets.map((set) => set.exercise))].map((id) => <li key={id}><strong>{catalog[id]?.name ?? "Exercise"}</strong>
+          <span>{entry.sets.filter((set) => set.exercise === id).map((set) => (set.weight ? set.weight + " × " : "") + set.amount).join(", ")} {(entry.sets.find((set) => set.exercise === id).unit ?? exerciseUnit(id, catalog)).toLowerCase()}</span></li>)}</ul>
+        {entry.notes && <p>{entry.notes}</p>}
+      </details>)}
+      {data.history.length > historyCount && <button type="button" className="secondary" onClick={() => setHistoryCount(historyCount + 15)}>Show older workouts</button>}
+    </section>
+    <details className="panel"><summary><strong>Log a past workout</strong></summary><form onSubmit={logWorkout}>
       <div className="planner-fields">
         <label>Date<input type="date" name="day" defaultValue={today} max={today} required /></label>
         <label>Find an exercise<input type="search" value={movementQuery} placeholder="Exercise, muscle, or equipment"
@@ -149,22 +175,7 @@ export default function Tracker({ page, data, update, today, initialDay = today,
       </div>
       <label>Notes<textarea name="notes" maxLength={1000} /></label>
       <div className="actions"><button disabled={!logMovement}>Save workout</button><span role="status">{notice}</span></div>
-    </form>
-    <section className="panel"><h2>Goals</h2><p>{data.goals.filter((item) => item.done).length} of {data.goals.length} complete</p><form className="actions" onSubmit={(e) => add(e, "goals", { done: false })}>
-      <input name="name" placeholder="Training goal" aria-label="Training goal" maxLength={120} required /><input type="date" name="deadline" aria-label="Target date" /><button>Add goal</button>
-    </form>
-      {data.goals.map((item) => <div className="planner-row" key={item.id}>
-        <label className="check"><input type="checkbox" checked={item.done} onChange={() => update({ goals: data.goals.map((entry) => entry.id === item.id ? { ...entry, done: !entry.done } : entry) })} />{item.name} {item.deadline && `· ${dateLabel(item.deadline)}`}</label>
-        <button className="secondary" onClick={() => remove("goals", item.id)}>Remove</button>
-      </div>)}
-    </section>
-    <section className="panel"><h2>Workout history</h2>{!data.history.length && <p>No workouts logged yet.</p>}
-      {data.history.map((entry) => <details key={entry.id}><summary>{entry.name} · {dateLabel(entry.day)} · {volume(entry.sets).toLocaleString()} lb volume</summary>
-        {entry.duration > 0 && <p>{data.gyms.find((gym) => gym.id === entry.gym)?.name} · {Math.floor(entry.duration / 60)} min</p>}
-        {entry.sets.map((set) => <p key={set.id}>{catalog[set.exercise]?.name}: {set.weight} lb × {set.amount} {exerciseUnit(set.exercise, catalog).toLowerCase()}</p>)}
-        {entry.notes && <p>{entry.notes}</p>}
-      </details>)}
-    </section>
+    </form></details>
   </main>;
 }
 
@@ -182,12 +193,12 @@ function HeatMap({ history, catalog }) {
       return entry && (entry.muscle === group || entry.secondary.includes(group));
     }));
     const hours = last ? (now - last.created) / 3600000 : Infinity;
-    return [group, hours < 24 ? ["Trained recently", "#ff9474"] : hours < 48 ? ["Recovering", "#b8a0ff"] : last ? ["48+ hours since training", "#72e6c3"] : ["No history", "#51516c"]];
+    return [group, hours < 24 ? ["Trained recently", "#f58a6c"] : hours < 48 ? ["Recovering", "#f2c783"] : last ? ["48+ hours since training", "#7fe0b5"] : ["No history", "#33476a"]];
   }));
-  return <section className="panel"><h2>Muscle recovery heat map</h2>
+  return <section className="panel"><h2>Muscle recovery</h2>
     <p>Estimated from your last logged session for each muscle group. Use how you feel to guide training.</p>
     <svg className="recovery-map" viewBox="0 0 220 150" role="img" aria-label="Training recency for front muscle groups and back">
-      <circle cx="60" cy="22" r="10" fill="#51516c" /><circle cx="163" cy="22" r="10" fill="#51516c" />
+      <circle cx="60" cy="22" r="10" fill="#33476a" /><circle cx="163" cy="22" r="10" fill="#33476a" />
       {Object.entries(regions).map(([group, path]) => <path key={group} d={path} fill={status[group][1]}><title>{group}: {status[group][0]}</title></path>)}
       <path d="M152 82H162L160 133H148ZM164 82H174L178 133H166Z" fill={status.Legs[1]} />
     </svg>

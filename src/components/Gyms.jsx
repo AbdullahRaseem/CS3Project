@@ -5,7 +5,7 @@ import { compactGymAddress, directionsUrl, mergeGymLocations, validLocation } fr
 import GymMap from "./GymMap";
 import GymDiscovery from "./GymDiscovery";
 import ForumOutlined from "@mui/icons-material/ForumOutlined";
-import MapOutlined from "@mui/icons-material/MapOutlined";
+import DirectionsRounded from "@mui/icons-material/DirectionsRounded";
 import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
 import StarBorderRounded from "@mui/icons-material/StarBorderRounded";
 import StarRounded from "@mui/icons-material/StarRounded";
@@ -174,14 +174,8 @@ export default function Gyms({ gym: savedGym, data, update, user, openCommunity,
   }
 
   return <main className="gym-location-page">
-    <header className="gym-page-heading">
-      <div><h1>Gyms</h1><p>Find a gym, save a favorite, or open its community.</p></div>
-      {isPublic && <button type="button" className="secondary gym-icon-action" onClick={() => openCommunity(gym)}>
-        <ForumOutlined aria-hidden="true" />{gym.name} community
-      </button>}
-    </header>
-    <section className="panel gym-map-panel" aria-labelledby="gym-map-heading">
-      <h2 id="gym-map-heading"><MapOutlined aria-hidden="true" />Gym map</h2>
+    <h1>Gym map</h1>
+    <section className="panel gym-map-panel" aria-label="Gym map" id="gym-map-heading">
       {pinTarget && <p>Tap the map to place a pin, or enter coordinates below.</p>}
       {!pinTarget && <GymDiscovery bounds={bounds} onMove={(location) => { setPreviewId(null); setFocusRequest(location); }}
         onResults={(gyms) => { setPreviewId(null); setDiscovered(gyms); setFavoritesOnly(false); setSearch(""); }} disabled={savingLocation} />}
@@ -190,7 +184,7 @@ export default function Gyms({ gym: savedGym, data, update, user, openCommunity,
         onPick={selectCoordinates} onSelect={browse} focusRequest={focusRequest} onBoundsChange={setBounds} />
       {!pinTarget && !preview && <div className="actions gym-map-actions">
         {validLocation(gym.location) && <button type="button" className="secondary" onClick={() => setFocusRequest({ ...gym.location })}>Center on {gym.name}</button>}
-        {directions && <a href={directions} target="_blank" rel="noopener noreferrer">Get directions ↗</a>}
+        {directions && <a className="button-link" href={directions} target="_blank" rel="noopener noreferrer"><DirectionsRounded aria-hidden="true" />Directions</a>}
       </div>}
       {!pinTarget && preview && <article className="gym-pin-details">
         <h3>{preview.name}</h3>
@@ -198,18 +192,19 @@ export default function Gyms({ gym: savedGym, data, update, user, openCommunity,
         {!compactGymAddress(preview) && preview.description && <p>{preview.description}</p>}
         <div className="actions gym-map-actions">
           <button type="button" disabled={savingLocation || preview.id === gym.id} onClick={() => select(preview.id)}>
-            {preview.id === gym.id ? "Current gym" : "Use this gym"}
+            {preview.id === gym.id ? "Your gym" : "Train here"}
           </button>
-          <button type="button" className="secondary" aria-pressed={preview.favorite} onClick={() => toggleFavorite(preview)}>
-            {preview.favorite ? "Remove favorite" : "Favorite gym"}
+          <button type="button" className="secondary gym-icon-action gym-favorite" aria-pressed={preview.favorite} onClick={() => toggleFavorite(preview)}>
+            {preview.favorite ? <StarRounded aria-hidden="true" /> : <StarBorderRounded aria-hidden="true" />}{preview.favorite ? "Saved" : "Save"}
           </button>
           {preview.visibility === "Public" && <button type="button" className="secondary gym-icon-action" onClick={() => openCommunity(preview)}>
-            <ForumOutlined aria-hidden="true" />View community
+            <ForumOutlined aria-hidden="true" />Community
           </button>}
-          {directions && <a href={directions} target="_blank" rel="noopener noreferrer">Get directions ↗</a>}
-          <button type="button" className="secondary" onClick={() => setPreviewId(null)}>Close details</button>
+          {directions && <a className="button-link" href={directions} target="_blank" rel="noopener noreferrer"><DirectionsRounded aria-hidden="true" />Directions</a>}
+          <button type="button" className="ghost" onClick={() => setPreviewId(null)}>Close</button>
         </div>
       </article>}
+      <small className="gym-map-credit">Gyms come from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> through <a href="https://github.com/komoot/photon" target="_blank" rel="noreferrer">Photon</a>, so some may be missing or out of date.</small>
       {pinTarget && <form className="gym-map-editor" onSubmit={savePin}>
         <h3>{pinTarget === "new" ? "Pin for a new gym" : "Pin for " + gym.name}</h3>
         {pinTarget !== "new" && isPublic && <p>This pin will be visible to other GymFit members.</p>}
@@ -229,22 +224,20 @@ export default function Gyms({ gym: savedGym, data, update, user, openCommunity,
     {message && <p role="status">{message}</p>}
     <div className="planner-grid gym-location-grid">
       <section className="panel" aria-labelledby="gym-directory-heading">
-        <h2 id="gym-directory-heading">Gym directory</h2>
-        <label>Filter gyms<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+        <h2 id="gym-directory-heading">{discovered.length && !favoritesOnly ? "Results and saved gyms" : "Saved and shared gyms"}</h2>
+        <label>Filter this list<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <label className="check gym-favorites-filter"><input type="checkbox" checked={favoritesOnly} onChange={(event) => setFavoritesOnly(event.target.checked)} />Favorites only</label>
         {!visibleGyms.length && <p>{favoritesOnly ? "No matching favorites." : "No gyms match this search."}</p>}
         <ul className="gym-directory-results">
           {visibleGyms.map((item) => <li className="gym-directory-row" key={item.id}>
             <div className="gym-directory-identity"><strong>{item.name}</strong><GymAddress gym={item} />
-              <small>{[item.visibility === "Private" ? "Private gym" : "", item.id === gym.id ? "Current gym" : ""].filter(Boolean).join(" · ")}</small>
+              <small>{[item.visibility === "Private" ? "Private gym" : "", item.id === gym.id ? "Your gym" : ""].filter(Boolean).join(" · ")}</small>
             </div>
             <div className="actions">
               <button type="button" className="secondary" disabled={savingLocation} onClick={() => {
                 browse(item.id);
                 document.getElementById("gym-map-heading")?.scrollIntoView({ block: "start" });
-              }} aria-label={"View " + item.name}>Map</button>
-              {item.visibility === "Public" && <button type="button" className="secondary" onClick={() => openCommunity(item)}
-                aria-label={"Community for " + item.name}>Community</button>}
+              }} aria-label={"View " + item.name}>View</button>
               <button type="button" className="secondary gym-icon-action gym-favorite" aria-pressed={item.favorite}
                 aria-label={(item.favorite ? "Remove favorite for " : "Favorite ") + item.name} onClick={() => toggleFavorite(item)}>
                 {item.favorite ? <StarRounded aria-hidden="true" /> : <StarBorderRounded aria-hidden="true" />}

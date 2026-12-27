@@ -67,6 +67,7 @@ export default function usePlannerData(user) {
   const [data, setData] = useState(initial.data);
   const [storageError, setStorageError] = useState(false);
   const [syncStatus, setSyncStatus] = useState("Connecting to Firebase…");
+  const [loaded, setLoaded] = useState(initial.imported);
   const [retry, setRetry] = useState(0);
   const today = localDay();
 
@@ -78,11 +79,14 @@ export default function usePlannerData(user) {
     let ready = false;
     let flushing = false;
     let mayWrite = true;
+    // Firestore retries a refused connection silently, so say so when no answer comes.
+    const noAnswer = setTimeout(() => setSyncStatus("Firebase access unavailable"), 12000);
 
     function present() {
       model.data = materializePlanner(model.remote, model.pending, model.data);
       setStorageError(!saveCache(key, model));
       setData(model.data);
+      setLoaded(true);
     }
 
     async function flush() {
@@ -123,6 +127,7 @@ export default function usePlannerData(user) {
     flushRef.current = flush;
     const unsubscribe = onSnapshot(records, { includeMetadataChanges: true }, (snapshot) => {
       if (!alive || snapshot.metadata.hasPendingWrites) return;
+      clearTimeout(noAnswer);
       if (snapshot.metadata.fromCache) {
         ready = false;
         setSyncStatus("Waiting for Firebase connection…");
@@ -144,12 +149,14 @@ export default function usePlannerData(user) {
       if (mayWrite) flush();
       else setSyncStatus("Firebase write failed · changes pending");
     }, () => {
+      clearTimeout(noAnswer);
       ready = false;
       if (alive) setSyncStatus("Firebase access unavailable");
     });
 
     return () => {
       alive = false;
+      clearTimeout(noAnswer);
       flushRef.current = null;
       unsubscribe();
     };
@@ -181,5 +188,5 @@ export default function usePlannerData(user) {
     setRetry((value) => value + 1);
   }
 
-  return { data, update, storageError, today, syncStatus, retrySync };
+  return { data, update, storageError, today, syncStatus, retrySync, loaded };
 }

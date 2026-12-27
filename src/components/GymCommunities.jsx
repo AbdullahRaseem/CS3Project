@@ -24,7 +24,7 @@ import "./GymCommunities.css";
 
 const postKinds = {
   post: { label: "Update", plural: "Updates", icon: ArticleOutlined },
-  routine: { label: "Workout", plural: "Workouts", icon: FitnessCenterRounded, section: "routines", save: "Add to My workouts" },
+  routine: { label: "Workout", plural: "Workouts", icon: FitnessCenterRounded, section: "routines", save: "Save to my routines" },
   mealPlan: { label: "Meal plan", plural: "Meal plans", icon: RestaurantRounded, section: "mealPlans", save: "Save meal plan" },
   recipe: { label: "Recipe", plural: "Recipes", icon: RestaurantRounded, section: "recipes", save: "Save recipe" },
 };
@@ -67,10 +67,9 @@ export default function GymCommunities({ user, gym, gyms, data, update, openPeop
     <header className="community-page-heading">
       <div>
         <h1>Communities</h1>
-        <p>Trade workouts and meal ideas with other gym members.</p>
       </div>
       <button type="button" className="secondary community-icon-button" onClick={() => openMap(activeGym)}>
-        <MapOutlined aria-hidden="true" />{activeGym ? "Open gym map" : "Find a gym"}
+        <MapOutlined aria-hidden="true" />{activeGym ? "View on map" : "Find a gym"}
       </button>
     </header>
     {error && <p role="status">{error}</p>}
@@ -108,10 +107,12 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
   const [compose, setCompose] = useState(initialShare?.kind ?? "");
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
   const [postedStatus, setPostedStatus] = useState("");
   const [postFeedback, setPostFeedback] = useState(null);
   const [pending, setPending] = useState(false);
   const [visible, setVisible] = useState(pageSize);
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
   const followIds = new Set(connections.following.map((member) => member.id));
   const followerIds = new Set(connections.followers.map((member) => member.id));
   const blockedIds = new Set(connections.blocked.map((member) => member.id));
@@ -163,6 +164,7 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
       await publish(compose, { ...item, ...(attachment && { attachment }) }, activeRoom?.id);
       setCompose("");
       setPhotoError("");
+      setPhotoPreview("");
       onPost();
       setFilter("");
       setVisible(pageSize);
@@ -271,8 +273,8 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
         </button>
       </div>
       {view === "feed" && <button type="button" className="community-icon-button" aria-expanded={Boolean(compose)} aria-controls={compose ? "community-composer" : undefined}
-        onClick={() => { setCompose(compose ? "" : "post"); setPhotoError(""); setPostedStatus(""); }}>
-        <AddRounded aria-hidden="true" />{compose ? "Close composer" : "New post"}
+        onClick={() => { setCompose(compose ? "" : "post"); setPhotoError(""); setPhotoPreview(""); setPostedStatus(""); }}>
+        <AddRounded aria-hidden="true" />{compose ? "Close" : "New post"}
       </button>}
     </div>
     {postedStatus && <p className="community-status" role="status">{postedStatus}</p>}
@@ -310,7 +312,7 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
       {compose && <form className="panel stack community-composer" id="community-composer" onSubmit={submitPost}>
         <div className="community-composer-heading"><h2>Share with {activeRoom?.item.name ?? "this gym"}</h2>
           <span>{gym.name}</span></div>
-        <label>Post type<select name="kind" value={compose} disabled={pending} onChange={(event) => { setCompose(event.target.value); setPhotoError(""); }}>
+        <label>Post type<select name="kind" value={compose} disabled={pending} onChange={(event) => { setCompose(event.target.value); setPhotoError(""); setPhotoPreview(""); }}>
           {Object.entries(postKinds).map(([key, kind]) => <option value={key} key={key}>{kind.label}</option>)}
         </select></label>
         {draftSection && (options.length ? <label>Saved {postKinds[compose].label.toLowerCase()}
@@ -324,16 +326,18 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
             placeholder={compose === "post" ? "What would you like to share?" : "Add a short note"} />
         </label>
         <label className="community-upload">
-          <span><AttachFileRounded aria-hidden="true" />Upload a photo (optional)</span>
+          <span><AttachFileRounded aria-hidden="true" />Add a photo (optional)</span>
           <input key={compose} name="photo" type="file" accept={supportedImages.join(",")} disabled={pending} onChange={(event) => {
             const file = event.target.files?.[0];
+            setPhotoPreview("");
             if (file && (!supportedImages.includes(file.type) || !file.size || file.size > 10 * 1024 * 1024)) {
               setPhotoError("Choose a JPG, PNG, or WebP image under 10 MB.");
               return;
             }
             setPhotoError("");
+            if (file) setPhotoPreview(URL.createObjectURL(file));
           }} />
-          <small>JPG, PNG, or WebP · up to 10 MB</small>
+          {photoPreview ? <img className="community-photo" src={photoPreview} alt="Selected photo" /> : <small>JPG, PNG, or WebP, up to 10 MB</small>}
         </label>
         {photoError && <p role="alert">{photoError}</p>}
         <div className="community-composer-footer"><p>Visible to GymFit members who open this community.</p>
@@ -424,8 +428,12 @@ function PostContent({ post }) {
       <MacroDetails title="Plan totals" values={mealPlanMacros(item)} />
     </>}
     {kind === "recipe" && Array.isArray(item.ingredients) && <>
-      <p>{item.ingredients.length} {item.ingredients.length === 1 ? "ingredient" : "ingredients"}</p>
+      <ul className="community-ingredients" aria-label="Ingredients">{item.ingredients.map((food, index) => <li key={index}>
+        <strong>{typeof food?.name === "string" ? food.name : "Ingredient"}</strong>
+        <span>{[Number.isFinite(food?.servings) && food.servings !== 1 ? gramFormat.format(food.servings) + " ×" : "", typeof food?.serving === "string" ? food.serving : ""].filter(Boolean).join(" ")}</span>
+      </li>)}</ul>
       <MacroDetails title="Whole recipe" values={recipeMacros(item)} showMissing />
+      {typeof item.directions === "string" && item.directions && <details><summary>Directions</summary><p>{item.directions}</p></details>}
     </>}
   </div>;
 }

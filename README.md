@@ -1,12 +1,37 @@
 # GymFit Planner
 
-GymFit is a Vite and React workout planner. It uses Firebase Authentication for sign-in and Cloud Firestore for account data and the shared gym directory.
+GymFit is a Vite and React workout planner that runs on the web, installs as a home-screen app, and builds for iPhone and Android with Capacitor. It uses Firebase Authentication for sign-in and Cloud Firestore for account data and the shared gym directory.
 
 ## Run locally
 
 1. Use the existing Firebase project or create one in the [Firebase Console](https://console.firebase.google.com/). Enable Email/Password sign-in and create a Firestore database.
 2. From the Firebase web app configuration, set `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, and `VITE_FIREBASE_APP_ID` in a local `.env` file.
 3. Run `npm ci` and `npm run dev`. Restart Vite after changing `.env`.
+
+## Install on a phone
+
+**From the website (no developer account).** Publish the site over HTTPS, then open it on the phone. On iPhone, use Safari’s **Share → Add to Home Screen**. On Android, use Chrome’s **Install app**. The app shell opens without a connection. Friends, messages, communities, exercise images, and maps still need one.
+
+**iPhone app.** Needs a Mac with Xcode, its iOS platform download, and a completed first launch.
+
+1. Run `npm ci`, then `npm run ios`. This builds the site, copies it into `ios/`, and opens Xcode.
+2. Under **Signing & Capabilities**, choose your team. Change the bundle ID if `com.gymfit.planner` is taken. Change `appId` in `capacitor.config.json` to match.
+3. Pick a simulator or a connected iPhone and press Run. A free Apple ID can run it on your own phone for seven days at a time. TestFlight and the App Store need the paid Apple Developer Program.
+
+**Android app.** Needs Android Studio, which includes Java and the Android SDK.
+
+1. Run `npm ci`, then `npm run android`.
+2. Let Gradle sync, pick an emulator or a connected phone, and press Run. Publishing needs a Google Play developer account and a signing key. Keep that key out of the repository.
+
+Run `npm run mobile` after every web change to copy it into both native projects. The web configuration in `.env` is built into the app.
+
+Native notes:
+
+- Set `VITE_PUBLIC_APP_URL` in `.env` to your published address (with a trailing `/`). Invite links made in the native app use it. Without it they use `https://<authDomain>/`.
+- An invite link opens the website, not the native app, until you set up universal links (iOS) and app links (Android). Both need a developer account and files hosted on your domain. Until then, paste an invite link into the search box in **People**.
+- If your Firebase API key is restricted to certain websites, the native apps can be refused. Test sign-in on a device.
+- The rest timer alerts while the app is open. It doesn’t send a notification in the background.
+- Before store review, expect to need a privacy policy, account deletion inside the app, and a way to report posts. GymFit has blocking, but not the other two.
 
 ## Workouts and exercise guides
 
@@ -18,29 +43,35 @@ Tap an exercise name in the logger to view its form positions and instructions. 
 
 ## Sharing, people, and food diary
 
-Use **Workouts → Options** to send a saved workout to a friend or open the gym community composer with the workout attached. Shared routines include the exercises and set targets. The owner’s location settings and workout history stay private. Use **Add to My workouts** to copy a shared routine.
+Use the **•••** menu on a routine to send a saved workout to a friend or open the gym community composer with the workout attached. Shared routines include the exercises and set targets. The owner’s location settings and workout history stay private. Use **Save to my routines** to copy a shared routine.
 
-In **People → Friend links**, set a nickname, generate a link, and copy it to send to someone you know. The recipient signs in and can follow you from the invite. Follow them back to appear in each other’s **Friends** lists and unlock direct messages and workout shares. A link expires after seven days. Replacing or turning off a link makes the old one unusable. Generate links from your published site to share them with other people. Contact codes also work.
+In **Social → People**, set a nickname, create an invite link, and share it with someone you know. The recipient signs in and can follow you from the invite. Follow them back to appear in each other’s **Friends** lists and unlock direct messages and workout shares. A link expires after seven days. Replacing or turning off a link makes the old one unusable. Generate links from your published site to share them with other people. Contact codes also work.
 
-Open **People → Messages** or **More → Messages** to search for a friend or reopen a conversation. Blocking stops new messages, direct workout shares, and follows in both directions.
+You can also choose a username, so friends can find you by typing it exactly. Nobody can browse a list of members. Usernames need the `usernames` rules in `firestore.rules` to be published first.
+
+Open **Social → Messages** to search for a friend or reopen a conversation. Unread markers are kept on each device. Blocking stops new messages, direct workout shares, and follows in both directions.
 
 Open **Activity** to read recent posts from mutual friends. **New post** shares a caption, a saved workout, or both with those friends. A shared workout can be saved as a separate copy. Access ends when either friend unfollows or blocks the other. Activity posts are separate from your private workout history and from public gym posts.
 
-Open **Communities** to choose a public gym and see its General feed or named groups. **Open on map** jumps back to that location. You can post an update, share a saved workout or recipe, or share a one-day meal plan. A shared meal plan is a copy of the meal ideas you wrote. It contains no diary entries or history, and saving a copy does not log meals.
+Open **Communities** to choose a public gym and see its General feed or named groups. **View on map** jumps back to that location. You can post an update, share a saved workout or recipe, or share a one-day meal plan. A shared meal plan is a copy of the meal ideas you wrote. It contains no diary entries or history, and saving a copy does not log meals.
 
-Use **Upload a photo** to attach a JPG, PNG, or WebP up to 10 MB. GymFit resizes it and saves it with the post. URLs in older posts still open as links. Shared workouts show each exercise’s set and rep or time targets. Shared meals show the protein, carbohydrate, and fat amounts provided by the author or available on saved ingredient labels.
+Use **Add a photo** to attach a JPG, PNG, or WebP up to 10 MB. GymFit resizes it and saves it with the post. URLs in older posts still open as links. Shared workouts show each exercise’s set and rep or time targets. Shared meals show the protein, carbohydrate, and fat amounts provided by the author or available on saved ingredient labels.
 
 Open **Communities → Chat** for the selected gym and group. The chat shows the latest 50 messages and is available to people on that gym’s member list. Join from **Members**.
 
 At a public gym, choose **Join member list** to display a nickname to other members who joined that same gym. Leaving removes the listing. Joining has no attendance or live-location feature. Existing public gym posts are visible to signed-in members.
 
-**Food diary** on Home opens the meal log. It groups entries into breakfast, lunch, dinner, and snacks. Older entries are kept under **Other entries**.
+**Food** opens the meal log. It totals calories and macros for the day from the label values you entered. It groups entries into breakfast, lunch, dinner, and snacks. Older entries are kept under **Other entries**.
 
 ## Data and privacy
 
-GymFit saves routines, plans, exercise definitions, completed workouts, calendar entries, tasks, goals, nutrition logs, recipes, meal plans, saved food labels, gym settings, and favorites under `users/{uid}/plannerRecords`. Profile and account setup continue to use Firebase Auth and the existing user profile document. The app caches changes and retries them after a connection returns. Its first successful sync imports local records that have no corresponding cloud record. Check **Profile** for sync status. Private gym coordinates stay on the device where they were entered.
+GymFit saves routines, plans, exercise definitions, completed workouts, calendar entries, tasks, goals, nutrition logs, recipes, meal plans, saved food labels, gym settings, and favorites under `users/{uid}/plannerRecords`. Profile and account setup continue to use Firebase Auth and the existing user profile document. The app caches changes and retries them after a connection returns. Its first successful sync imports local records that have no corresponding cloud record. An active workout is saved only on the current device until you finish it. Check **Profile** for sync status. Private gym coordinates stay on the device where they were entered.
 
 Shared gym locations, communities, routine and recipe posts, leaderboards, followers, and direct messages use separate Firestore collections with their own access rules. Only post public gym locations in the shared directory. The map uses online OpenStreetMap tiles. Worldwide discovery lets users search by place or gym name through [Photon](https://github.com/komoot/photon), or search the visible map at city scale. Results depend on OpenStreetMap coverage and provider availability. For higher traffic, point `VITE_GYM_PHOTON_URL` to your own Photon endpoint. You can set `VITE_GYM_OVERPASS_URL` to use an Overpass interpreter for area searches with Photon as fallback. Configure `VITE_GYM_TILE_URL` with `VITE_GYM_TILE_ATTRIBUTION` when changing tile providers.
+
+## Photos and cost
+
+Community photos are resized in the browser and stored inside the Firestore post (up to about 350 KB of text). This needs no extra service, but each photo counts toward Firestore storage and downloads. Firebase Storage suits larger photos. It needs a storage bucket, its own access rules, and may need a billing plan, so check the current [Firebase pricing](https://firebase.google.com/pricing) first.
 
 ## Publish
 

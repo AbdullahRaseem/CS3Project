@@ -60,3 +60,17 @@ export function mealPlanPayload(plan) {
   }));
   return Object.keys(macros).length ? { ...payload, macros } : payload;
 }
+
+export const diaryFields = [["calories", "Calories", "kcal"], ["protein", "Protein", "g"], ["carbs", "Carbs", "g"], ["fat", "Fat", "g"]];
+
+// Adds the amounts people entered. Entries without label values are counted so totals aren't mistaken for complete.
+export function diaryTotals(entries) {
+  const totals = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  let unlabeled = 0;
+  for (const entry of entries) {
+    const servings = hasGrams(entry.servings) ? entry.servings : 1;
+    if (!diaryFields.every(([key]) => hasGrams(entry[key]))) unlabeled += 1;
+    for (const [key] of diaryFields) if (hasGrams(entry[key])) totals[key] += entry[key] * servings;
+  }
+  return { ...totals, unlabeled };
+}

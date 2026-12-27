@@ -1,5 +1,8 @@
 import { exercises } from "./exercises.js";
 import { exerciseCatalog } from "./exerciseCatalog.js";
+import { makeId } from "./id.js";
+
+export { makeId };
 
 export const catalog = Object.fromEntries(exerciseCatalog.map((item) => [item.id, item]));
 export const defaultGyms = [
@@ -11,7 +14,6 @@ export const initialData = {
   gyms: defaultGyms, selectedGym: "lakeway", favoriteGyms: [], routines: [], routineFolders: [], customExercises: [], trainingPlans: [], history: [], goals: [], tasks: [],
   meals: [], recipes: [], mealPlans: [], scheduled: [], foods: [], preferences: { calories: 2000, experience: "Beginner", goal: "General fitness", duration: 45 },
 };
-export const makeId = () => crypto.randomUUID();
 export const newRoutine = () => ({ id: makeId(), name: "", exercises: [], sets: 3, reps: 10, rest: 60, gym: "" });
 export function localDay(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -56,4 +58,6 @@ export function generateRoutine(gym, { muscle, goal, experience, duration, exclu
 
 export const muscleGroups = [...new Set(exercises.map((item) => item.muscle))];
 export const equipmentOptions = [...new Set(exercises.flatMap((item) => item.equipment))].sort();
-export const clock = (seconds) => [Math.floor(seconds / 60), seconds % 60].map((value) => String(value).padStart(2, "0")).join(":");
+export const clock = (seconds) => [
+  ...(seconds >= 3600 ? [Math.floor(seconds / 3600)] : []), Math.floor(seconds % 3600 / 60), seconds % 60,
+].map((value) => String(value).padStart(2, "0")).join(":");

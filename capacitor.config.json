@@ -1,0 +1,11 @@
+{
+  "appId": "com.gymfit.planner",
+  "appName": "GymFit",
+  "webDir": "dist",
+  "backgroundColor": "#050a16",
+  "ios": { "contentInset": "never" },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#050a16", "showSpinner": false },
+    "Keyboard": { "resize": "none", "style": "DARK" }
+  }
+}

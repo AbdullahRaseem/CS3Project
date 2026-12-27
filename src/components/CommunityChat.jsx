@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp } from "firebase/firestore";
-import SendRounded from "@mui/icons-material/SendRounded";
+import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import { db } from "../firebase";
 import { useGymMembers } from "../data/social";
 
@@ -104,13 +104,13 @@ function ChatRoom({ gymId, roomId, label, uid, blockedIds }) {
           {mine && (removing === message.id ? <div className="actions">
             <button type="button" className="secondary" onClick={() => remove(message.id)}>Delete message</button>
             <button type="button" className="secondary" onClick={() => setRemoving(null)}>Keep message</button>
-          </div> : <button type="button" className="secondary community-chat-delete" onClick={() => setRemoving(message.id)}>Remove</button>)}
+          </div> : <button type="button" className="ghost community-chat-delete" onClick={() => setRemoving(message.id)}>Remove</button>)}
         </li>;
       })}
     </ol>}
     {!loadError && <form className="community-chat-compose" onSubmit={send}>
-      <label>Group message<textarea name="message" rows={2} maxLength={600} required disabled={sending} /></label>
-      <button type="submit" className="community-icon-button" disabled={sending}><SendRounded aria-hidden="true" />{sending ? "Sending…" : "Send"}</button>
+      <textarea name="message" rows={1} aria-label="Group message" placeholder={"Message " + label} maxLength={600} required disabled={sending} />
+      <button type="submit" className="icon-button" aria-label={sending ? "Sending" : "Send"} disabled={sending}><ArrowUpwardRounded aria-hidden="true" /></button>
     </form>}
     {status && <p role="status">{status}</p>}
   </section>;
