@@ -13,6 +13,7 @@ import {
   useUsername, writeMemberProfile,
 } from "../data/social";
 import FriendInvite from "./FriendInvite";
+import ReportSheet from "./ReportSheet";
 import SharedWorkoutTargets from "./SharedWorkoutTargets";
 import Sheet from "./Sheet";
 import "./Social.css";
@@ -99,6 +100,7 @@ export default function Social({
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(Boolean(initialRoutine));
   const [memberOptions, setMemberOptions] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [draft, setDraft] = useState("");
   const chatHeading = useRef(null);
   const inboxHeading = useRef(null);
@@ -477,8 +479,11 @@ export default function Social({
       <div className="menu-list">
         {!selectedBlocked && <button type="button" disabled={!canManage} onClick={() => { setMemberOptions(false); changeFollow(selection); }}>{followsSelected ? "Unfollow" : "Follow"}</button>}
         <button type="button" className="is-danger" disabled={!canManage} onClick={() => { setMemberOptions(false); changeBlock(selection); }}>{selectedBlocked ? "Unblock member" : "Block member"}</button>
+        <button type="button" className="is-danger" onClick={() => { setMemberOptions(false); setReporting(true); }}>Report member</button>
         {!selectedBlocked && <p>Blocking stops messages, workout shares, and follows in both directions.</p>}
       </div>
     </Sheet>}
+    {reporting && selection && <ReportSheet uid={uid} isFollowing={followsSelected} onClose={() => setReporting(false)}
+      target={{ kind: "member", path: "memberProfiles/" + selectedId, owner: selectedId, name: memberName }} />}
   </main>;
 }

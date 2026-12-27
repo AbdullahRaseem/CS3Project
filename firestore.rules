@@ -161,6 +161,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isUser(uid);
       allow create, update: if isUser(uid) && validHandleChange(uid);
+      // Release the username first so it doesn't stay taken by an account that is gone.
+      allow delete: if isUser(uid) && (resource == null || resource.data.get('handle', '') == '');
       match /friendInvite/current {
         allow read, delete: if isUser(uid);
         allow create, update: if isUser(uid)
@@ -169,7 +171,7 @@ service cloud.firestore {
           && ownsActiveInvite(uid, request.resource.data.token);
       }
       match /plannerRecords/{recordId} {
-        allow read: if isUser(uid);
+        allow read, delete: if isUser(uid);
         allow create, update: if isUser(uid)
           && request.resource.data.keys().hasOnly(['section', 'item', 'order', 'op'])
           && request.resource.data.section in ['gyms', 'favoriteGyms', 'routines', 'routineFolders',
@@ -268,9 +270,11 @@ service cloud.firestore {
       }
 
       allow get: if canChat();
-      allow list: if canChat() && request.query.limit <= 50;
+      // Authors keep access to their own messages after leaving a gym, so they can delete them.
+      allow list: if request.query.limit <= 50
+        && (canChat() || (signedIn() && resource.data.sender == request.auth.uid));
       allow create: if canChat() && validChatMessage(request.resource.data);
-      allow delete: if canChat() && isUser(resource.data.sender);
+      allow delete: if isUser(resource.data.sender);
     }
     match /gymFollows/{id} {
       allow read: if signedIn() && (resource.data.target == request.auth.uid || resource.data.owner == request.auth.uid);
@@ -279,7 +283,7 @@ service cloud.firestore {
         && id == request.auth.uid + '_' + request.resource.data.target
         && unblocked(request.auth.uid, request.resource.data.target)
         && request.resource.data.keys().hasOnly(['owner', 'target']);
-      allow delete: if isUser(resource.data.owner);
+      allow delete: if isUser(resource.data.owner) || isUser(resource.data.target);
     }
     match /friendActivity/{uid}/posts/{id} {
       function canReadActivity() {
@@ -302,6 +306,17 @@ service cloud.firestore {
       allow create: if isUser(uid) && validActivity(request.resource.data);
       allow delete: if isUser(uid);
     }
+    // Members can file reports but nobody can read them through the app.
+    match /reports/{id} {
+      allow create: if isUser(request.resource.data.reporter)
+        && request.resource.data.keys().hasOnly(['reporter', 'kind', 'path', 'owner', 'reason', 'details', 'created'])
+        && request.resource.data.kind in ['post', 'community', 'message', 'member']
+        && request.resource.data.path is string && request.resource.data.path.size() > 0 && request.resource.data.path.size() <= 600
+        && validUid(request.resource.data.owner) && request.resource.data.owner != request.auth.uid
+        && request.resource.data.reason is string && request.resource.data.reason.size() > 0 && request.resource.data.reason.size() <= 60
+        && request.resource.data.details is string && request.resource.data.details.size() <= 500
+        && request.resource.data.created is timestamp && request.resource.data.created == request.time;
+    }
     match /gymMessages/{id} {
       allow read: if signedIn() && (resource.data.sender == request.auth.uid || resource.data.recipient == request.auth.uid);
       allow create: if signedIn() && request.resource.data.sender == request.auth.uid
@@ -315,6 +330,7 @@ service cloud.firestore {
         && request.resource.data.created is int
         && request.resource.data.keys().hasOnly(['sender', 'recipient', 'senderName', 'recipientName', 'text', 'created', 'routine'])
         && (!('routine' in request.resource.data) || validSharedRoutine(request.resource.data.routine, false));
+      allow delete: if isUser(resource.data.sender);
     }
   }
 }

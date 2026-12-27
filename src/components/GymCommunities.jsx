@@ -19,6 +19,7 @@ import { toggleFollow, useConnections, useMemberProfile } from "../data/social";
 import GymMembers from "./GymMembers";
 import CommunityChat from "./CommunityChat";
 import { communityImageUrl, prepareCommunityImage, supportedImages } from "../data/communityImages";
+import ReportSheet from "./ReportSheet";
 import SharedWorkoutTargets from "./SharedWorkoutTargets";
 import "./GymCommunities.css";
 
@@ -110,6 +111,7 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
   const [photoPreview, setPhotoPreview] = useState("");
   const [postedStatus, setPostedStatus] = useState("");
   const [postFeedback, setPostFeedback] = useState(null);
+  const [reporting, setReporting] = useState(null);
   const [pending, setPending] = useState(false);
   const [visible, setVisible] = useState(pageSize);
   useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview); }, [photoPreview]);
@@ -216,6 +218,10 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
     }
   }
 
+  function report(post, kind) {
+    setReporting({ kind, path: "gymPosts/" + post.id, owner: post.owner, name: post.author || "Gym member" });
+  }
+
   function savePost(post) {
     const source = "gym:" + post.id;
     try {
@@ -300,9 +306,10 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
         {view === "feed" && <button type="button" className="secondary" aria-expanded={creatingRoom} aria-controls="community-room-form" disabled={pending}
           onClick={() => setCreatingRoom(!creatingRoom)}>{creatingRoom ? "Cancel" : "Create a community"}</button>}
       </div>
+      {activeRoom && activeRoom.owner !== user.uid && <button type="button" className="ghost" onClick={() => report(activeRoom, "community")}>Report this community</button>}
       {activeRoom?.item.description && <p className="community-room-description">{activeRoom.item.description}</p>}
       {view === "chat" ? <CommunityChat key={gym.id + ":" + (activeRoom?.id ?? "general")} gym={gym} room={activeRoom}
-        user={user} blockedIds={blockedIds} openMembers={() => setView("members")} /> : <>
+        user={user} connections={connections} blockedIds={blockedIds} openMembers={() => setView("members")} /> : <>
       {creatingRoom && <form id="community-room-form" className="panel stack" onSubmit={createRoom}>
         <label>Community name<input name="roomName" required maxLength={80} /></label>
         <label>Description<textarea name="roomDescription" maxLength={500} /></label>
@@ -390,6 +397,7 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
                       {following ? "Unfollow" : followerIds.has(post.owner) ? "Follow back" : "Follow"}
                     </button>
                     {mutual && <button type="button" className="secondary" onClick={() => openPeople({ id: post.owner, name: author })}>Message</button>}
+                    <button type="button" className="secondary" onClick={() => report(post, "post")}>Report</button>
                   </>}
                 </div>
               </details>
@@ -401,6 +409,7 @@ function GymCommunityBoard({ gym, user, data, update, openPeople, importRoutine,
       {recent.length > visible && <button type="button" className="secondary" onClick={() => setVisible(visible + pageSize)}>Show more posts</button>}
       </>}
     </>}
+    {reporting && <ReportSheet uid={user.uid} target={reporting} isFollowing={followIds.has(reporting.owner)} onClose={() => setReporting(null)} />}
   </>;
 }
 

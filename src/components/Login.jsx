@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import "./Login.css";
 import SignIn from "./SignIn";
 import SignUp from "./SignUp";
 
+const PrivacyPolicy = lazy(() => import("./PrivacyPolicy"));
+
 function Login({ onLogin, hasInvite }) {
   const [activeScreen, setActiveScreen] = useState("signin");
+  const [policy, setPolicy] = useState(false);
 
   return <main className="login-page">
     <div className="login-intro">
@@ -17,6 +20,8 @@ function Login({ onLogin, hasInvite }) {
         ? <SignIn onLogin={onLogin} onSwitch={() => setActiveScreen("signup")} />
         : <SignUp onLogin={onLogin} onSwitch={() => setActiveScreen("signin")} />}
     </div>
+    <button type="button" className="auth-switch-btn login-policy" onClick={() => setPolicy(true)}>Privacy policy</button>
+    {policy && <Suspense fallback={null}><PrivacyPolicy onClose={() => setPolicy(false)} /></Suspense>}
   </main>;
 }
 

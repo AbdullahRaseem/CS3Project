@@ -83,7 +83,7 @@ export default function FriendInvite({ user, profile, profileLoading, connection
 
   async function shareInvite() {
     try {
-      const result = await shareLink({ title: "Join me on GymFit", text: profile.name + " invited you to connect on GymFit.", url: link });
+      const result = await shareLink({ title: "Join me on GymFit", text: profile.name + " invited you to connect on GymFit. If the link doesn’t open the app, paste it in Social > People.", url: link });
       setStatus(result === "copied" ? "Link copied." : "");
     } catch {
       setStatus("Couldn’t open sharing. Select the link above and copy it.");

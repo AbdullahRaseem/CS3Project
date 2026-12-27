@@ -18,7 +18,7 @@ import { catalog as builtInCatalog, defaultGyms, newRoutine } from "../data/plan
 import { clearActiveWorkout, readActiveWorkout, saveActiveWorkout } from "../data/activeWorkout";
 import { clearInviteUrl, incomingInviteToken, inviteTokenFrom } from "../data/friendInvites";
 import { makeRoutineCopy } from "../data/sharedRoutines";
-import { listenForBackButton, listenForLinks } from "../native";
+import { cancelRestAlert, listenForBackButton, listenForLinks } from "../native";
 
 const Gyms = lazy(() => import("./Gyms"));
 const GymCommunities = lazy(() => import("./GymCommunities"));
@@ -120,6 +120,7 @@ function Home({ user, onLogout }) {
 
   function endWorkout() {
     clearActiveWorkout(user.uid);
+    cancelRestAlert();
     setSession(null);
   }
 

@@ -6,6 +6,7 @@ import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import { postActivity, removeActivity, useFriendActivity } from "../data/friendActivity";
 import { useConnections, useMemberProfile } from "../data/social";
+import ReportSheet from "./ReportSheet";
 import SharedWorkoutTargets from "./SharedWorkoutTargets";
 import "./FriendActivity.css";
 
@@ -28,6 +29,7 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
   const [visible, setVisible] = useState(pageSize);
   const [status, setStatus] = useState("");
   const [feedback, setFeedback] = useState(null);
+  const [reporting, setReporting] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const names = new Map(friends.map(({ id, name }) => [id, name]));
   const posts = activity.posts.filter((post) => mode === "all" || (mode === "mine" ? post.author === user.uid : post.author !== user.uid));
@@ -125,6 +127,9 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
               <strong>{own ? name : <button type="button" onClick={() => openPeople({ id: post.author, name })}>{name}</button>}</strong>
               {post.created && <time dateTime={post.created.toDate().toISOString()}>{dateTime.format(post.created.toDate())}</time>}
             </div>
+            {!own && <button type="button" className="ghost activity-delete" aria-label={"Report " + name + "’s post"} onClick={() => setReporting({
+              kind: "post", path: `friendActivity/${post.author}/posts/${post.id}`, owner: post.author, name,
+            })}>Report</button>}
             {own && <button type="button" className="ghost activity-delete" onClick={() => setDeleting(post.id)} aria-label="Delete your post">Delete</button>}
           </header>
           {post.text && <p className="activity-caption">{post.text}</p>}
@@ -149,5 +154,6 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
     {posts.length > visible && <button type="button" className="secondary" onClick={() => setVisible((count) => count + pageSize)}>
       Show more posts
     </button>}
+    {reporting && <ReportSheet uid={user.uid} target={reporting} isFollowing onClose={() => setReporting(null)} />}
   </main>;
 }

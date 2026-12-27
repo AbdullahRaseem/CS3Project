@@ -69,7 +69,7 @@
 .community-chat-message-meta time { color: var(--gym-muted); font-size: 0.76rem; }
 .chat-mine .community-chat-message-meta time { color: #dceaff; }
 .planner .panel .community-chat-list p { margin: 1px 0 0; color: #fff; white-space: pre-wrap; }
-.planner .community-chat-delete { min-height: 32px; padding: 0; color: #dceaff; font-size: 0.8rem; }
+.planner .community-chat-delete { min-height: 40px; padding: 0; color: #dceaff; font-size: 0.8rem; }
 .community-chat-compose { display: flex; align-items: flex-end; gap: 8px; }
 .planner .community-chat-compose textarea { flex: 1; min-height: 44px; max-height: 120px; padding: 10px 15px; border-radius: 22px; field-sizing: content; resize: none; }
 .planner .community-chat-compose .icon-button { border-radius: 50%; }

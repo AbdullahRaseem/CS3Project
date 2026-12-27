@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, setDoc, where, writeBatch,
+  addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, where, writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { inviteTokenFrom, lookupFriendInvite } from "./friendInvites";
@@ -139,6 +139,15 @@ export async function setMemberBlock(uid, contactId, blocked, isFollowing) {
     batch.delete(doc(db, "users", uid, "following", contactId));
   }
   return batch.commit();
+}
+
+export const reportReasons = ["Harassment or bullying", "Hate or threats", "Sexual content", "Self-harm or dangerous advice", "Spam or scam", "Something else"];
+
+// Members can send reports but not read them. Review them in the Firebase console.
+export function sendReport(reporter, { kind, path, owner }, reason, details) {
+  return addDoc(collection(db, "reports"), {
+    reporter, kind, path, owner, reason, details: details.trim(), created: serverTimestamp(),
+  });
 }
 
 export function sendPrivateMessage({ sender, recipient, senderName, recipientName, text, routine }) {

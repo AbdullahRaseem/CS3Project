@@ -14,7 +14,7 @@ import { nextTarget } from "../data/coach";
 import { movementFor } from "../data/repCounter";
 import { bestWeight } from "../data/training";
 import { exerciseTarget } from "../data/workoutPlans";
-import { alertFeedback, tapFeedback } from "../native";
+import { alertFeedback, cancelRestAlert, scheduleRestAlert, tapFeedback } from "../native";
 import ExercisePicker from "./ExercisePicker";
 import MovementGuide from "./MovementGuide";
 import Sheet from "./Sheet";
@@ -64,6 +64,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
       setRest((current) => ({ ...current, until: 0 }));
       setNotice("Rest is over. Start your next set.");
     }, Math.max(0, rest.until - Date.now()));
+    // This stays scheduled while the workout is minimized or the phone is locked.
+    scheduleRestAlert(rest.until);
     return () => clearTimeout(timer);
   }, [rest.until]);
 
@@ -72,10 +74,15 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
   }
 
   function adjustRest(seconds) {
-    setRest((current) => {
-      const left = Math.max(0, current.until - Date.now()) + seconds * 1000;
-      return left > 0 ? { until: Date.now() + left, total: Math.max(current.total, left / 1000) } : { ...current, until: 0 };
-    });
+    const now = new Date().getTime();
+    const left = Math.max(0, rest.until - now) + seconds * 1000;
+    if (left > 0) setRest({ until: now + left, total: Math.max(rest.total, left / 1000) });
+    else skipRest();
+  }
+
+  function skipRest() {
+    cancelRestAlert();
+    setRest({ ...rest, until: 0 });
   }
 
   function toggleStopwatch() {
@@ -249,7 +256,7 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
       </div>
     </form>
 
-    {rest.until > 0 && <RestBar until={rest.until} total={rest.total} onAdjust={adjustRest} onSkip={() => setRest({ ...rest, until: 0 })} />}
+    {rest.until > 0 && <RestBar until={rest.until} total={rest.total} onAdjust={adjustRest} onSkip={skipRest} />}
 
     {counting && <Suspense fallback={null}><RepCounter exercise={counting.item} movement={counting.movement}
       onUse={(amount) => applyCount(counting.item.id, amount)} onClose={() => setCounting(null)} /></Suspense>}

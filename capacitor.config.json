@@ -6,6 +6,7 @@
   "ios": { "contentInset": "never" },
   "plugins": {
     "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#050a16", "showSpinner": false },
-    "Keyboard": { "resize": "none", "style": "DARK" }
+    "Keyboard": { "resize": "none", "style": "DARK" },
+    "LocalNotifications": { "presentationOptions": ["banner", "sound"] }
   }
 }

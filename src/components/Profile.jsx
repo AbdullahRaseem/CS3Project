@@ -1,12 +1,16 @@
+import { useState } from "react";
 import CloudSyncOutlined from "@mui/icons-material/CloudSyncOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import PersonAddAlt1Rounded from "@mui/icons-material/PersonAddAlt1Rounded";
 import { useMemberProfile, useUsername } from "../data/social";
+import DeleteAccount from "./DeleteAccount";
+import PrivacyPolicy from "./PrivacyPolicy";
 import "./Social.css";
 
 export default function Profile({ user, displayName, data, syncStatus, retrySync, onLogout, navigate }) {
   const { profile } = useMemberProfile(user.uid);
   const handle = useUsername(user.uid);
+  const [open, setOpen] = useState("");
   const synced = syncStatus === "Synced to Firebase";
 
   return <main className="profile-page">
@@ -39,6 +43,15 @@ export default function Profile({ user, displayName, data, syncStatus, retrySync
       <h2>Credits</h2>
       <p>Exercise data by <a href="https://repdb.co/" target="_blank" rel="noreferrer">RepDB</a>. Photos from <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">Free Exercise DB</a>. Maps and places © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors, searched with <a href="https://github.com/komoot/photon" target="_blank" rel="noreferrer">Photon</a>.</p>
     </section>
+    <section className="panel">
+      <h2>Privacy</h2>
+      <div className="actions">
+        <button type="button" className="secondary" onClick={() => setOpen("privacy")}>Privacy policy</button>
+        <button type="button" className="ghost is-danger" onClick={() => setOpen("delete")}>Delete account</button>
+      </div>
+    </section>
     <button type="button" className="secondary with-icon profile-logout" onClick={onLogout}><LogoutRounded aria-hidden="true" />Log out</button>
+    {open === "privacy" && <PrivacyPolicy onClose={() => setOpen("")} />}
+    {open === "delete" && <DeleteAccount user={user} onClose={() => setOpen("")} />}
   </main>;
 }

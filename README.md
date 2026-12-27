@@ -30,8 +30,15 @@ Native notes:
 - Set `VITE_PUBLIC_APP_URL` in `.env` to your published address (with a trailing `/`). Invite links made in the native app use it. Without it they use `https://<authDomain>/`.
 - An invite link opens the website, not the native app, until you set up universal links (iOS) and app links (Android). Both need a developer account and files hosted on your domain. Until then, paste an invite link into the search box in **People**.
 - If your Firebase API key is restricted to certain websites, the native apps can be refused. Test sign-in on a device.
-- The rest timer alerts while the app is open. It doesn’t send a notification in the background.
-- Before store review, expect to need a privacy policy, account deletion inside the app, and a way to report posts. GymFit has blocking, but not the other two.
+- When a rest ends, iPhone and Android show a notification, even with the phone locked. The app asks for permission at the first rest. Android can deliver it late to save battery. In a browser, the timer only alerts while the page is open.
+- The privacy policy, account deletion, and reporting that app stores ask for are built in (see below). Store listings also need the policy at a public web address.
+
+## Privacy, reports, and account deletion
+
+- **Reports:** members can report posts, communities, group messages, and other members. Reports are saved to the `reports` collection, which the app can't read. Review them in the Firebase console under **Firestore Database**. Nobody is notified, so check it regularly. To remove something, delete the document named in the report's `path`.
+- **Account deletion:** **Profile > Delete account** asks for the password, removes the member's data (`src/data/account.js`), then removes the sign-in. Messages others sent them, public gyms they added, and reports they filed are kept.
+- **Privacy policy:** `src/components/PrivacyPolicy.jsx`, linked from the sign-in screen and Profile. Set `VITE_SUPPORT_EMAIL` to show a contact address. Update the text when the app starts using a new service.
+- Reports and account deletion need the current `firestore.rules` to be published.
 
 ## Workouts and exercise guides
 

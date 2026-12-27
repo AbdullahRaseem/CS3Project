@@ -3,8 +3,9 @@ import { addDoc, collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, 
 import ArrowUpwardRounded from "@mui/icons-material/ArrowUpwardRounded";
 import { db } from "../firebase";
 import { useGymMembers } from "../data/social";
+import ReportSheet from "./ReportSheet";
 
-export default function CommunityChat({ gym, room, user, blockedIds, openMembers }) {
+export default function CommunityChat({ gym, room, user, connections, blockedIds, openMembers }) {
   const [membership, setMembership] = useState(undefined);
   const [accessError, setAccessError] = useState(false);
 
@@ -22,12 +23,12 @@ export default function CommunityChat({ gym, room, user, blockedIds, openMembers
   </section>;
 
   return <ChatRoom gymId={gym.id} roomId={room?.id ?? "general"} label={room?.item.name ?? "General"}
-    uid={user.uid} blockedIds={blockedIds} />;
+    uid={user.uid} connections={connections} blockedIds={blockedIds} />;
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function ChatRoom({ gymId, roomId, label, uid, blockedIds }) {
+function ChatRoom({ gymId, roomId, label, uid, connections, blockedIds }) {
   const roster = useGymMembers(gymId, true);
   const names = new Map(roster.rows.map((member) => [member.id, member.name]));
   const [messages, setMessages] = useState(null);
@@ -35,6 +36,7 @@ function ChatRoom({ gymId, roomId, label, uid, blockedIds }) {
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
   const [removing, setRemoving] = useState(null);
+  const [reporting, setReporting] = useState(null);
   const list = useRef(null);
   const followLatest = useRef(true);
 
@@ -101,6 +103,10 @@ function ChatRoom({ gymId, roomId, label, uid, blockedIds }) {
           <div className="community-chat-message-meta"><strong>{mine ? "You" : names.get(message.sender) ?? "Gym member"}</strong>
             {date && <time dateTime={date.toISOString()}>{timeFormat.format(date)}</time>}</div>
           <p>{message.text}</p>
+          {!mine && <button type="button" className="ghost community-chat-delete" onClick={() => setReporting({
+            kind: "message", path: `gymChats/${gymId}/rooms/${roomId}/messages/${message.id}`,
+            owner: message.sender, name: names.get(message.sender) ?? "Gym member",
+          })}>Report</button>}
           {mine && (removing === message.id ? <div className="actions">
             <button type="button" className="secondary" onClick={() => remove(message.id)}>Delete message</button>
             <button type="button" className="secondary" onClick={() => setRemoving(null)}>Keep message</button>
@@ -113,5 +119,7 @@ function ChatRoom({ gymId, roomId, label, uid, blockedIds }) {
       <button type="submit" className="icon-button" aria-label={sending ? "Sending" : "Send"} disabled={sending}><ArrowUpwardRounded aria-hidden="true" /></button>
     </form>}
     {status && <p role="status">{status}</p>}
+    {reporting && <ReportSheet uid={uid} target={reporting} onClose={() => setReporting(null)}
+      isFollowing={connections.following.some(({ id }) => id === reporting.owner)} />}
   </section>;
 }
