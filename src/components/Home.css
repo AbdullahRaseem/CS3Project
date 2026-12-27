@@ -350,3 +350,22 @@
 @media (max-width: 350px) {
   .dashboard-figures.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* COACH */
+.coach-card { display: flex; align-items: flex-start; gap: 12px; }
+.coach-card > svg { flex: none; margin-top: 2px; color: var(--gym-accent); }
+.coach-card > div { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.coach-card p { margin: 0; }
+.coach-card > button { flex: none; }
+.coach-list, .coach-recovery { list-style: none; margin: 8px 0 20px; padding: 0; }
+.coach-list li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--gym-divider); }
+.coach-list li > div { display: grid; }
+.coach-list :is(small, .is-notes li) { color: var(--gym-muted); }
+.coach-list span { flex: none; font-weight: 640; font-variant-numeric: tabular-nums; }
+.coach-recovery li { display: grid; grid-template-columns: 5.4rem 1fr 9.4rem; align-items: center; gap: 10px; padding: 7px 0; font-size: 0.92rem; }
+.coach-recovery small { color: var(--gym-muted); text-align: right; }
+.coach-recovery meter { width: 100%; height: 8px; border: 0; border-radius: 99px; background: var(--gym-secondary); appearance: none; }
+.coach-recovery meter::-webkit-meter-inner-element { display: block; }
+.coach-recovery meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: 99px; background: var(--gym-secondary); }
+.coach-recovery meter::-webkit-meter-optimum-value { border-radius: 99px; background: var(--gym-accent); }
+.coach-recovery meter::-moz-meter-bar { border-radius: 99px; background: var(--gym-accent); }

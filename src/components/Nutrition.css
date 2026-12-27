@@ -9,9 +9,9 @@
 .nutrition-date:focus-within { border-radius: 14px; box-shadow: var(--gym-focus); }
 .nutrition-today { flex-basis: 100%; }
 .nutrition-totals { background: var(--gym-glint-panel); }
-.nutrition-totals dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.nutrition-totals dl { display: grid; grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
 .nutrition-totals dt { color: var(--gym-muted); font-size: 0.82rem; }
-.nutrition-totals dd { margin: 0; font-size: 1.35rem; font-weight: 720; letter-spacing: -0.03em; }
+.nutrition-totals dd { white-space: nowrap; margin: 0; font-size: 1.35rem; font-weight: 720; letter-spacing: -0.03em; }
 .nutrition-totals small { color: var(--gym-muted); font-size: 0.78rem; font-weight: 500; letter-spacing: 0; }
 .planner .nutrition-totals p { margin: 12px 0 0; font-size: 0.88rem; }
 .nutrition-meal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
@@ -50,3 +50,6 @@
 .nutrition-plan-confirm { padding-top: 10px; border-top: 1px solid var(--gym-divider); }
 .nutrition-plan-meal-editor { min-width: 0; padding: 12px; border: 1px solid var(--gym-divider); border-radius: 18px; }
 .nutrition-macro-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr)); gap: 8px; margin-top: 8px; }
+
+.nutrition-tabs.is-four { display: flex; flex-wrap: nowrap; gap: 6px; }
+.planner .nutrition-tabs.is-four button { flex: 1 1 auto; padding-inline: 6px; font-size: 0.9rem; white-space: nowrap; }

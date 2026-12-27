@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import AddRounded from "@mui/icons-material/AddRounded";
 import CalendarTodayOutlined from "@mui/icons-material/CalendarTodayOutlined";
 import CloseRounded from "@mui/icons-material/CloseRounded";
@@ -13,6 +13,8 @@ import { starterFoods } from "../data/foods";
 import { diaryFields, diaryTotals, macroLabels, mealPlanLimits, mealPlanMeals, mealPlanPayload, recipeMacros } from "../data/mealPlans";
 import { localDay, makeId } from "../data/planner";
 import "./Nutrition.css";
+
+const BarcodeScanner = lazy(() => import("./BarcodeScanner"));
 
 const mealGroups = [
   ["Breakfast", CoffeeOutlined],
@@ -159,11 +161,13 @@ function DiaryPicker({ meal, foods, recipes, onLog, onClose }) {
       <button type="button" className="secondary icon-button" aria-label="Close" onClick={onClose}><CloseRounded aria-hidden="true" /></button>
     </header>
     <div className="gymfit-dialog-body">
-      <div className="nutrition-tabs" role="group" aria-label="Food sources">
-        {["Foods", "Recipes", "Quick entry"].map((option) => <button key={option} type="button"
+      <div className="nutrition-tabs is-four" role="group" aria-label="Food sources">
+        {["Foods", "Recipes", "Quick entry", "Scan"].map((option) => <button key={option} type="button"
           className="secondary" aria-pressed={source === option} onClick={() => { setQuery(""); setSource(option); }}>{option}</button>)}
       </div>
-      {source === "Quick entry" ? <FoodLabelForm quick onAdd={(food, keep) => onLog(food, 1, keep)} /> : <>
+      {source === "Scan" ? <Suspense fallback={<p role="status">Opening the scanner…</p>}>
+        <BarcodeScanner foods={foods} onLog={onLog} onManual={() => setSource("Quick entry")} /></Suspense>
+        : source === "Quick entry" ? <FoodLabelForm quick onAdd={(food, keep) => onLog(food, 1, keep)} /> : <>
         <label>Search {source.toLowerCase()}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
           placeholder={source === "Foods" ? "Food name or brand" : "Recipe name"} /></label>
         {choices.length ? <form className="stack nutrition-food-form" onSubmit={logChoice}>

@@ -29,17 +29,17 @@ export function exerciseUnit(id, exercisesById = catalog) {
 export const volume = (sets) => sets.reduce((total, set) => total + ((set.unit ?? exerciseUnit(set.exercise)) === "Reps" ? set.weight * set.amount : 0), 0);
 export const dateLabel = (day) => new Date(day + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
+export const prescriptions = {
+  Strength: { sets: 4, reps: 5, rest: 150 },
+  "Muscle growth": { sets: 3, reps: 10, rest: 90 },
+  "General fitness": { sets: 3, reps: 10, rest: 60 },
+  "Muscular endurance": { sets: 2, reps: 15, rest: 45 },
+};
 
 export function generateRoutine(gym, { muscle, goal, experience, duration, excluded }) {
   const available = new Set(gym.equipment.filter((item) => !excluded.includes(item)));
   const level = ["Beginner", "Intermediate", "Advanced"].indexOf(experience);
-  const templates = {
-    Strength: { sets: 4, reps: 5, rest: 150 },
-    "Muscle growth": { sets: 3, reps: 10, rest: 90 },
-    "General fitness": { sets: 3, reps: 10, rest: 60 },
-    "Muscular endurance": { sets: 2, reps: 15, rest: 45 },
-  };
-  const prescription = templates[goal];
+  const prescription = prescriptions[goal];
   const eligible = exercises.filter((item) =>
     !["Cardio", "Mobility"].includes(item.muscle) &&
     (muscle === "Full Body" || item.muscle === muscle) &&

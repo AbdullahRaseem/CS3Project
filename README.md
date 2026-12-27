@@ -41,6 +41,17 @@ Tap an exercise name in the logger to view its form positions and instructions. 
 
 [Exercise data by RepDB (repdb.co)](https://repdb.co/), used in-app under the [RepDB data license](https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md). The expanded catalog is based on a pinned RepDB revision. Illustrations load over HTTPS, and text instructions remain available if an image fails. Additional movements and form photos come from [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) under the [Unlicense](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md). GymFit also includes machine-specific guides with written steps and links to related illustrated exercises. Custom exercises can include your own form notes.
 
+## Coach
+
+The **Coach** card on Home suggests a workout from your history, gym equipment, and generator preferences. **Details** shows muscle recovery, lifts that stopped improving, and next targets. The logger shows a target for each exercise you have done before. This is a fixed set of training rules in `src/data/coach.js`, not an AI model. It runs on the device and sends nothing.
+
+## Camera
+
+- **Food barcodes.** In the food picker, choose **Scan**. You can also type the number or use a photo. GymFit reads the barcode on the device with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), then sends only the barcode number to [Open Food Facts](https://world.openfoodfacts.org) (Open Database License). Volunteers write that data, so check it against the package.
+- **Rep counter.** Squats, lunges, push-ups, overhead presses, and curls have **Count reps with camera** in the logger. It runs [MediaPipe](https://github.com/google-ai-edge/mediapipe) pose tracking (Apache 2.0) on the device. The first use downloads a 6 MB model from Google. Video is never uploaded or saved. Keep `@mediapipe/tasks-vision` at `0.10.21`: newer releases send usage logs to Google.
+
+The camera needs HTTPS or `localhost` on the web. The iPhone simulator only shows a test pattern, so use a real phone to test it.
+
 ## Sharing, people, and food diary
 
 Use the **•••** menu on a routine to send a saved workout to a friend or open the gym community composer with the workout attached. Shared routines include the exercises and set targets. The owner’s location settings and workout history stay private. Use **Save to my routines** to copy a shared routine.

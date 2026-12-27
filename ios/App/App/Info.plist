@@ -23,9 +23,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>GymFit uses the camera when you take a photo for a community post.</string>
+	<string>GymFit uses the camera to scan food barcodes, count your reps, and take photos for community posts. Barcode and rep video stays on your device.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>GymFit opens your photos so you can choose one for a community post.</string>
+	<string>GymFit opens your photos so you can choose one for a community post or read a barcode.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

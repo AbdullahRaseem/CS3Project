@@ -1,0 +1,22 @@
+.camera-view { position: relative; overflow: hidden; border-radius: 20px; background: #02050c; aspect-ratio: 3 / 4; max-height: 52svh; width: 100%; }
+.camera-view.is-wide { aspect-ratio: 4 / 3; }
+.camera-view[hidden] { display: none; }
+.camera-view :is(video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camera-view.is-mirrored :is(video, canvas) { transform: scaleX(-1); }
+.camera-frame { position: absolute; inset: 28% 10%; border: 2px solid var(--gym-accent); border-radius: 16px; box-shadow: 0 0 0 999px rgb(2 5 12 / 45%); }
+.camera-row { display: flex; align-items: end; gap: 10px; }
+.camera-row > label { flex: 1; min-width: 0; }
+.planner .camera-photo input { padding-block: 0.55rem; }
+
+.scanned-food { padding: 16px; border-radius: 20px; background: var(--gym-glint-panel); box-shadow: var(--gym-edge); }
+.planner .scanned-food :is(h3, p) { margin: 0; }
+.scanned-food dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.scanned-food dt { color: var(--gym-muted); font-size: 0.8rem; }
+.scanned-food dd { margin: 0; font-size: 1.2rem; font-weight: 700; }
+.scanned-food small { color: var(--gym-muted); font-size: 0.74rem; font-weight: 500; }
+.planner .scanned-food dl + p { margin-top: 10px; }
+
+.rep-count { position: absolute; left: 16px; bottom: 8px; font-size: 5.5rem; line-height: 1; font-weight: 780; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; text-shadow: 0 2px 18px rgb(0 0 0 / 70%); }
+.planner .camera-view .camera-flip.icon-button { position: absolute; top: 10px; right: 10px; border-radius: 50%; background: rgb(6 13 28 / 78%); }
+.rep-adjust { align-items: center; }
+.rep-adjust span { flex: 1; color: var(--gym-muted); }

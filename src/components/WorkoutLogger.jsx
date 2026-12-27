@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import AddRounded from "@mui/icons-material/AddRounded";
+import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
 import CheckRounded from "@mui/icons-material/CheckRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardArrowDownRounded from "@mui/icons-material/KeyboardArrowDownRounded";
 import MoreHorizRounded from "@mui/icons-material/MoreHorizRounded";
 import TimerOutlined from "@mui/icons-material/TimerOutlined";
+import VideocamOutlined from "@mui/icons-material/VideocamOutlined";
 import { exerciseUnit, localDay, makeId, volume } from "../data/planner";
 import { readWorkoutProgress, saveWorkoutProgress } from "../data/activeWorkout";
+import { nextTarget } from "../data/coach";
+import { movementFor } from "../data/repCounter";
 import { bestWeight } from "../data/training";
 import { exerciseTarget } from "../data/workoutPlans";
 import { alertFeedback, tapFeedback } from "../native";
@@ -16,6 +20,8 @@ import MovementGuide from "./MovementGuide";
 import Sheet from "./Sheet";
 import { Elapsed, RestBar, StopwatchTime } from "./Timers";
 import { ExerciseThumbnail } from "./ExerciseVisual";
+
+const RepCounter = lazy(() => import("./RepCounter"));
 
 function makeSets(routine, item) {
   const target = exerciseTarget(routine, item.id);
@@ -43,6 +49,7 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
   const [toolsOpen, setToolsOpen] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [notice, setNotice] = useState("");
+  const [counting, setCounting] = useState(null);
   const done = sets.filter((set) => set.done);
 
   useEffect(() => {
@@ -112,6 +119,20 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
     if (autoRest) startRest(target.rest);
   }
 
+  function applyTarget(id, { weight, amount }) {
+    tapFeedback();
+    setSets(sets.map((set) => set.exercise === id && !set.done ? { ...set, amount, weight: weight || set.weight } : set));
+  }
+
+  // Counted reps go into the next unfinished set, or a new one when every set is done.
+  function applyCount(id, amount) {
+    const next = sets.find((set) => set.exercise === id && !set.done);
+    if (next) change(next.id, { amount });
+    else setSets([...sets, { id: makeId(), exercise: id, weight: sets.findLast((set) => set.exercise === id)?.weight ?? "", amount, done: false }]);
+    setCounting(null);
+    setNotice(`${amount} reps added. Check the weight, then mark the set done.`);
+  }
+
   function requestFinish(event) {
     event.preventDefault();
     if (!done.length) return;
@@ -164,6 +185,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
         const target = exerciseTarget(routine, id);
         const closed = collapsed.includes(id);
         const exerciseName = item?.name ?? id;
+        const coach = nextTarget(history, id, target.amount, catalog, started);
+        const movement = movementFor(item, catalog);
         const allDone = current.length > 0 && current.every((set) => set.done);
         return <section className={"logger-exercise" + (allDone ? " is-complete" : "")} key={id}>
           <header>
@@ -181,6 +204,11 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
               onClick={() => setCollapsed(closed ? collapsed.filter((entry) => entry !== id) : [...collapsed, id])}><ExpandMoreRounded aria-hidden="true" /></button>
           </header>
           <div hidden={closed} className="logger-exercise-body">
+            {coach && !allDone && <div className="logger-coach">
+              <AutoAwesomeRounded aria-hidden="true" />
+              <p><strong>Aim for {coach.weight ? coach.weight + " lb × " : ""}{coach.amount}{unit === "Seconds" ? " s" : coach.weight ? "" : " reps"}</strong> {coach.reason}</p>
+              <button type="button" className="secondary" aria-label={"Use the coach’s target for " + exerciseName} onClick={() => applyTarget(id, coach)}>Use</button>
+            </div>}
             <div className="logger-set-grid logger-set-head" aria-hidden="true">
               <span>Set</span><span>Last time</span><span>{unit === "Minutes" ? "" : "lb"}</span><span>{unit}</span><span /><span />
             </div>
@@ -207,6 +235,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
             <button type="button" className="secondary logger-add-set with-icon" onClick={() => setSets([...sets, {
               id: makeId(), exercise: id, weight: current.at(-1)?.weight ?? "", amount: current.at(-1)?.amount || target.amount, done: false,
             }])}><AddRounded aria-hidden="true" />Add set</button>
+            {movement && <button type="button" className="ghost with-icon logger-count" onClick={() => setCounting({ item, movement })}
+              aria-label={"Count reps with the camera for " + exerciseName}><VideocamOutlined aria-hidden="true" />Count reps with camera</button>}
           </div>
         </section>;
       })}
@@ -221,6 +251,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
 
     {rest.until > 0 && <RestBar until={rest.until} total={rest.total} onAdjust={adjustRest} onSkip={() => setRest({ ...rest, until: 0 })} />}
 
+    {counting && <Suspense fallback={null}><RepCounter exercise={counting.item} movement={counting.movement}
+      onUse={(amount) => applyCount(counting.item.id, amount)} onClose={() => setCounting(null)} /></Suspense>}
     {guide && <MovementGuide initialExercise={guide} catalog={catalog} close={() => setGuide(null)} />}
     {picker && <ExercisePicker exercises={Object.values(catalog)} history={history} excluded={ids}
       onCreate={onCreate} onAdd={addExercise} mode={picker.replaceId ? "Swap" : "Add"} onClose={() => setPicker(null)} />}
