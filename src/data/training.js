@@ -24,6 +24,20 @@ export function weeklyTraining(history, today, weeks = 8) {
   });
 }
 
+// Weeks in a row that reached the goal. This week counts once it gets there, and doesn't break the streak before then.
+export function weekStreak(history, today, goal) {
+  const days = history.map((entry) => entry.day);
+  const monday = weekOf(today)[0];
+  for (let streak = 0, week = 0; ; week++) {
+    const start = new Date(monday);
+    start.setDate(monday.getDate() - week * 7);
+    const [from, to] = [localDay(start), localDay(weekOf(localDay(start))[6])];
+    const met = days.filter((day) => day >= from && day <= to).length >= goal;
+    if (met) streak += 1;
+    else if (week > 0) return streak;
+  }
+}
+
 // Heaviest earlier weight for an exercise, used to flag a new best.
 export function bestWeight(history, exercise) {
   return Math.max(0, ...history.flatMap((entry) => entry.sets.filter((set) => set.exercise === exercise).map((set) => set.weight || 0)));

@@ -23,36 +23,49 @@ export function exerciseSessions(history, id) {
     if (!sets.length) return [];
     const weight = Math.max(...sets.map((set) => set.weight || 0));
     const top = sets.filter((set) => (set.weight || 0) === weight);
-    return [{ time: entryTime(entry), day: entry.day, weight, amount: Math.min(...top.map((set) => set.amount)),
+    return [{ time: entryTime(entry), day: entry.day, effort: entry.effort?.[id], eased: Boolean(entry.eased?.includes(id)), weight, amount: Math.min(...top.map((set) => set.amount)),
       strength: Math.max(...sets.map((set) => (set.weight || 1) * (1 + Math.min(set.amount, 30) / 30))) }];
   });
 }
 
-const roundWeight = (value) => Math.max(2.5, Math.round(value / 2.5) * 2.5);
+export const roundWeight = (value) => Math.max(2.5, Math.round(value / 2.5) * 2.5);
+
+export const weightStep = (id, weight, catalog = builtInCatalog) => weight < 20 ? 2.5 : catalog[id]?.muscle === "Legs" && weight >= 100 ? 10 : 5;
+
+// Lighter days don't show what someone can lift, so progress is judged on full sessions.
+const fullSessions = (sessions) => sessions.some((item) => !item.eased) ? sessions.filter((item) => !item.eased) : sessions;
 
 // What to aim for next, based on how the last sessions went against the planned reps.
 export function nextTarget(history, id, amount, catalog = builtInCatalog, now = Date.now()) {
-  const sessions = exerciseSessions(history, id);
+  const all = exerciseSessions(history, id);
+  const sessions = fullSessions(all);
   const last = sessions[0];
+  const when = last === all[0] ? "last time" : "in your last full session";
   const unit = exerciseUnit(id, catalog);
   if (!last || unit === "Minutes") return null;
   if (unit === "Seconds") return last.amount >= amount
-    ? { weight: last.weight, amount: Math.min(180, last.amount + 5), reason: `You held ${last.amount} seconds last time.` }
+    ? { weight: last.weight, amount: Math.min(180, last.amount + 5), reason: `You held ${last.amount} seconds ${when}.` }
     : { weight: last.weight, amount: Math.min(amount, last.amount + 5), reason: "Build toward your target time." };
   if (!last.weight) return { weight: 0, amount: Math.min(30, last.amount + 1),
-    reason: last.amount >= 30 ? "You’re at 30 reps. Try a harder variation." : `One more than last time’s ${last.amount}.` };
+    reason: last.amount >= 30 ? "You’re at 30 reps. Try a harder variation." : `One more than the ${last.amount} you did ${when}.` };
 
-  const away = Math.floor((now - last.time) / day);
-  if (away >= 21) return { weight: roundWeight(last.weight * 0.9), amount, reason: `It’s been ${away} days, so start a little lighter.` };
+  const away = Math.floor((now - all[0].time) / day);
+  if (away >= 21) return { weight: roundWeight(last.weight * 0.9), amount, dropped: true, reason: `It’s been ${away} days, so start a little lighter.` };
   if (last.amount >= amount) {
-    const step = last.weight < 20 ? 2.5 : catalog[id]?.muscle === "Legs" && last.weight >= 100 ? 10 : 5;
-    return { weight: last.weight + step, amount, reason: `Every top set reached ${amount} reps last time. Time to go up.` };
+    const step = weightStep(id, last.weight, catalog);
+    const before = sessions[1];
+    // One very hard session at a new weight is worth repeating. A second one isn't.
+    if (last.effort === "hard" && !(before?.weight === last.weight && before.amount >= amount)) {
+      return { weight: last.weight, amount, reason: `You got every rep ${when}, but it was very hard. Repeat it once.` };
+    }
+    if (last.effort === "easy") return { weight: last.weight + step * 2, amount, reason: `You got every rep ${when} and it felt easy. Take a bigger step.` };
+    return { weight: last.weight + step, amount, reason: `Every top set reached ${amount} reps ${when}. Time to go up.` };
   }
   const recent = sessions.slice(0, 3);
   if (recent.length === 3 && recent.every((item) => item.weight >= last.weight && item.amount < amount)) {
-    return { weight: roundWeight(last.weight * 0.9), amount, reason: "Three sessions short of your reps. Drop back and build up again." };
+    return { weight: roundWeight(last.weight * 0.9), amount, dropped: true, reason: "Three sessions short of your reps. Drop back and build up again." };
   }
-  return { weight: last.weight, amount: last.amount + 1, reason: `Same weight, one more rep than last time’s ${last.amount}.` };
+  return { weight: last.weight, amount: last.amount + 1, reason: `Same weight, one more rep than the ${last.amount} you did ${when}.` };
 }
 
 // Rough recovery per muscle: more hard sets need more rest, up to three days.
@@ -93,7 +106,7 @@ const levels = ["Beginner", "Intermediate", "Advanced"];
 const listOf = (names) => new Intl.ListFormat(undefined, { type: "conjunction" }).format(names.map((name) => name.toLocaleLowerCase()));
 
 // Today's workout: the most rested focus, using movements the member already does where possible.
-export function suggestWorkout({ history, gym, preferences, catalog = builtInCatalog, now = Date.now() }) {
+export function suggestWorkout({ history, gym, preferences, sore = [], catalog = builtInCatalog, now = Date.now() }) {
   const { goal, experience, duration } = preferences;
   const plan = prescriptions[goal] ?? prescriptions["General fitness"];
   if (!history.length) {
@@ -103,7 +116,8 @@ export function suggestWorkout({ history, gym, preferences, catalog = builtInCat
 
   const recovery = new Map(muscleRecovery(history, catalog, now).map((item) => [item.name, item]));
   const waited = (name) => Math.min(14, recovery.get(name).last === null ? 14 : (now - recovery.get(name).last) / day);
-  const rested = focuses.filter(({ muscles: [main] }) => recovery.get(main).percent >= 80 || waited(main) >= 5)
+  for (const name of sore) if (recovery.has(name)) recovery.get(name).percent = Math.min(50, recovery.get(name).percent);
+  const rested = focuses.filter(({ muscles: [main] }) => !sore.includes(main)).filter(({ muscles: [main] }) => recovery.get(main).percent >= 80 || waited(main) >= 5)
     .toSorted((a, b) => waited(b.muscles[0]) - waited(a.muscles[0]));
   if (!rested.length) return { rest: true, reason: "Your main muscle groups are still recovering. Rest, walk, or do some mobility work." };
 
@@ -147,7 +161,7 @@ export function suggestWorkout({ history, gym, preferences, catalog = builtInCat
 export function coachNotes(history, catalog = builtInCatalog, now = Date.now()) {
   const ids = [...new Set(newestFirst(history).slice(0, 20).flatMap((entry) => entry.sets.map((set) => set.exercise)))];
   const stalled = ids.flatMap((id) => {
-    const sessions = exerciseSessions(history, id);
+    const sessions = fullSessions(exerciseSessions(history, id));
     if (!catalog[id] || sessions.length < 5 || now - sessions[0].time > 21 * day || !sessions[0].weight) return [];
     const best = (items) => Math.max(...items.map((item) => item.strength));
     return best(sessions.slice(0, 3)) <= best(sessions.slice(3))

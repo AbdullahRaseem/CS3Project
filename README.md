@@ -23,7 +23,7 @@ GymFit is a Vite and React workout planner that runs on the web, installs as a h
 1. Run `npm ci`, then `npm run android`.
 2. Let Gradle sync, pick an emulator or a connected phone, and press Run. Publishing needs a Google Play developer account and a signing key. Keep that key out of the repository.
 
-Run `npm run mobile` after every web change to copy it into both native projects. The web configuration in `.env` is built into the app.
+The iPhone app updates itself: every Xcode build runs `ios/App/build-web.sh`, which builds `src/` and puts it in the app. Save your change, then press Run. For Android, run `npm run mobile` after every web change. Run it for iPhone too after adding or updating a Capacitor plugin. The web configuration in `.env` is built into the app.
 
 Native notes:
 
@@ -38,7 +38,7 @@ Native notes:
 - **Reports:** members can report posts, communities, group messages, and other members. Reports are saved to the `reports` collection, which the app can't read. Review them in the Firebase console under **Firestore Database**. Nobody is notified, so check it regularly. To remove something, delete the document named in the report's `path`.
 - **Account deletion:** **Profile > Delete account** asks for the password, removes the member's data (`src/data/account.js`), then removes the sign-in. Messages others sent them, public gyms they added, and reports they filed are kept.
 - **Privacy policy:** `src/components/PrivacyPolicy.jsx`, linked from the sign-in screen and Profile. Set `VITE_SUPPORT_EMAIL` to show a contact address. Update the text when the app starts using a new service.
-- Reports and account deletion need the current `firestore.rules` to be published.
+- Reports, account deletion, and friend challenges need the current `firestore.rules` to be published.
 
 ## Workouts and exercise guides
 
@@ -50,7 +50,13 @@ Tap an exercise name in the logger to view its form positions and instructions. 
 
 ## Coach
 
-The **Coach** card on Home suggests a workout from your history, gym equipment, and generator preferences. **Details** shows muscle recovery, lifts that stopped improving, and next targets. The logger shows a target for each exercise you have done before. This is a fixed set of training rules in `src/data/coach.js`, not an AI model. It runs on the device and sends nothing.
+The **Coach** card on Home suggests a workout from your history, gym equipment, and generator preferences. **Details** shows muscle recovery, lifts that stopped improving, and next targets. The logger shows a target for each exercise you have done before. **Check in** records sleep, energy, and sore muscles for the day. Short sleep, low energy, or a sore muscle takes off a set or some weight (`src/data/readiness.js`), and **Use full plan** undoes it. The coach also changes the weight mid-workout after a set that was far too heavy or light, and asks how each exercise felt to pick the next step.
+
+This is a fixed set of training rules in `src/data/coach.js` and `src/data/readiness.js`, not an AI model. It runs on the device and sends nothing.
+
+### Fast logging
+
+Sets open with the coach's target filled in. The bar at the bottom of a workout always holds the next set: tap the check to log it, or the microphone to say or type something like "135 for 8, hard" (`src/data/spokenSet.js`). Speech uses the browser's or phone's own recognition when it has one. Otherwise the member types, or uses the keyboard's microphone.
 
 ### AI chat
 
@@ -64,7 +70,9 @@ The **Coach** card on Home suggests a workout from your history, gym equipment, 
 ## Camera
 
 - **Food barcodes.** In the food picker, choose **Scan**. You can also type the number or use a photo. GymFit reads the barcode on the device with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT), then sends only the barcode number to [Open Food Facts](https://world.openfoodfacts.org) (Open Database License). Volunteers write that data, so check it against the package.
-- **Rep counter.** Squats, lunges, push-ups, overhead presses, and curls have **Count reps with camera** in the logger. It runs [MediaPipe](https://github.com/google-ai-edge/mediapipe) pose tracking (Apache 2.0) on the device. The first use downloads a 6 MB model from Google. Video is never uploaded or saved. Keep `@mediapipe/tasks-vision` at `0.10.21`: newer releases send usage logs to Google.
+- **Meal photos.** In the food picker, choose **Photo**. The photo is made smaller, stripped of its location, and sent to Google Gemini with any note, after the member agrees. They correct the estimate before it is saved. The photo isn’t kept by GymFit (`src/components/MealPhoto.jsx`). The same free limits and age and region rules as the AI chat apply.
+- **Form check.** The rep counter also estimates range of motion, lowering speed, how much the last reps slowed, and left-right balance (`src/data/formCheck.js`). These are estimates from one camera, not safety advice.
+- **Rep counter.** Squats, lunges, push-ups, overhead presses, and curls have **Count reps and check form** in the logger. It runs [MediaPipe](https://github.com/google-ai-edge/mediapipe) pose tracking (Apache 2.0) on the device. The first use downloads a 6 MB model from Google. Video is never uploaded or saved. Keep `@mediapipe/tasks-vision` at `0.10.21`: newer releases send usage logs to Google.
 
 The camera needs HTTPS or `localhost` on the web. The iPhone simulator only shows a test pattern, so use a real phone to test it.
 
@@ -79,6 +87,8 @@ You can also choose a username, so friends can find you by typing it exactly. No
 Open **Social → Messages** to search for a friend or reopen a conversation. Unread markers are kept on each device. Blocking stops new messages, direct workout shares, and follows in both directions.
 
 Open **Activity** to read recent posts from mutual friends. **New post** shares a caption, a saved workout, or both with those friends. A shared workout can be saved as a separate copy. Access ends when either friend unfollows or blocks the other. Activity posts are separate from your private workout history and from public gym posts.
+
+**Challenges** on the same page let mutual friends race to a number of workouts, sets, or pounds lifted. Joining shares one total, which the member can remove by leaving. Everyone in a challenge can see each other's name and total, even when they only share a friend. **Train with friends**, under **Timers and notes** in a workout, is off by default. It shows friends that the member is training and how many sets are done. Both live under `friendActivity/{uid}` in Firestore (`src/data/challenges.js`). Totals come from each member's own log and aren't verified.
 
 Open **Communities** to choose a public gym and see its General feed or named groups. **View on map** jumps back to that location. You can post an update, share a saved workout or recipe, or share a one-day meal plan. A shared meal plan is a copy of the meal ideas you wrote. It contains no diary entries or history, and saving a copy does not log meals.
 

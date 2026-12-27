@@ -25,6 +25,12 @@ service cloud.firestore {
       return follow != null && follow.data.owner == owner && follow.data.target == target;
     }
 
+    // Someone's own activity, or a mutual friend's when neither has blocked the other.
+    function canReadActivity(uid) {
+      return isUser(uid) || (signedIn() && unblocked(request.auth.uid, uid)
+        && follows(request.auth.uid, uid) && follows(uid, request.auth.uid));
+    }
+
     function inviteToken(token) {
       return token is string && token.matches('^[a-f0-9]{32}$');
     }
@@ -286,11 +292,6 @@ service cloud.firestore {
       allow delete: if isUser(resource.data.owner) || isUser(resource.data.target);
     }
     match /friendActivity/{uid}/posts/{id} {
-      function canReadActivity() {
-        return isUser(uid) || (signedIn() && unblocked(request.auth.uid, uid)
-          && follows(request.auth.uid, uid) && follows(uid, request.auth.uid));
-      }
-
       function validActivity(post) {
         return post.keys().hasAll(['kind', 'text', 'created'])
           && post.keys().hasOnly(['kind', 'text', 'created', 'routine'])
@@ -301,9 +302,45 @@ service cloud.firestore {
             || (post.kind == 'workout' && validSharedRoutine(post.routine, false)));
       }
 
-      allow get: if canReadActivity();
-      allow list: if canReadActivity() && request.query.limit <= 12;
+      allow get: if canReadActivity(uid);
+      allow list: if canReadActivity(uid) && request.query.limit <= 12;
       allow create: if isUser(uid) && validActivity(request.resource.data);
+      allow delete: if isUser(uid);
+    }
+    // A friend challenge has no free text. Joining shares one number, which the member can remove.
+    match /friendActivity/{uid}/challenges/{id} {
+      function validDay(day) { return day is string && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+      allow get: if canReadActivity(uid);
+      allow list: if canReadActivity(uid) && request.query.limit <= 5;
+      allow create: if isUser(uid) && request.resource.data.keys().hasAll(['kind', 'goal', 'start', 'end', 'created'])
+        && request.resource.data.keys().hasOnly(['kind', 'goal', 'start', 'end', 'created'])
+        && request.resource.data.kind in ['workouts', 'sets', 'volume']
+        && request.resource.data.goal is int && request.resource.data.goal > 0 && request.resource.data.goal <= 10000000
+        && validDay(request.resource.data.start) && validDay(request.resource.data.end)
+        && request.resource.data.start <= request.resource.data.end
+        && request.resource.data.created is timestamp && request.resource.data.created == request.time;
+      allow delete: if isUser(uid);
+
+      match /scores/{member} {
+        allow get: if canReadActivity(uid);
+        allow list: if canReadActivity(uid) && request.query.limit <= 20;
+        allow create, update: if isUser(member) && canReadActivity(uid)
+          && exists(/databases/$(database)/documents/friendActivity/$(uid)/challenges/$(id))
+          && request.resource.data.keys().hasAll(['value', 'updated']) && request.resource.data.keys().hasOnly(['value', 'updated'])
+          && request.resource.data.value is int && request.resource.data.value >= 0 && request.resource.data.value <= 1000000000
+          && request.resource.data.updated is timestamp && request.resource.data.updated == request.time;
+        allow delete: if isUser(member) || isUser(uid);
+      }
+    }
+    // Shown to friends only while a member has chosen to share the workout they are doing.
+    match /friendActivity/{uid}/live/now {
+      allow get: if canReadActivity(uid);
+      allow create, update: if isUser(uid) && request.resource.data.keys().hasAll(['done', 'total', 'updated'])
+        && request.resource.data.keys().hasOnly(['done', 'total', 'updated'])
+        && request.resource.data.done is int && request.resource.data.done >= 0
+        && request.resource.data.total is int && request.resource.data.total >= request.resource.data.done && request.resource.data.total <= 1000
+        && request.resource.data.updated is timestamp && request.resource.data.updated == request.time;
       allow delete: if isUser(uid);
     }
     // Members can file reports but nobody can read them through the app.

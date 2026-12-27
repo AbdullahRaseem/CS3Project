@@ -3,6 +3,7 @@ import {
   collection, deleteDoc, doc, getDocsFromServer, limit, query, runTransaction, where, writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { removeAllChallenges } from "./challenges";
 import { changeFriendInvite } from "./friendInvites";
 
 // Deletes every match, one page at a time. The rules limit how many can be listed at once.
@@ -31,6 +32,16 @@ async function leaveGyms(uid) {
   }
 }
 
+// The scores a member shared sit inside their friends' challenges, so their settings keep a list of them.
+async function leaveChallenges(uid) {
+  try {
+    await removeAllChallenges(uid);
+  } catch (error) {
+    // Nothing can be stored there on a project that hasn't published the challenge rules.
+    if (error.code !== "permission-denied") throw error;
+  }
+}
+
 // The rules only free a username when the account stops using it in the same write.
 function releaseUsername(uid) {
   return runTransaction(db, async (transaction) => {
@@ -56,6 +67,7 @@ export async function deleteAccount(user, password) {
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   await changeFriendInvite(uid, false);
   await leaveGyms(uid);
+  await leaveChallenges(uid);
   await Promise.all([
     deleteMatches("gymPosts", [where("owner", "==", uid)], 100),
     deleteMatches(`friendActivity/${uid}/posts`, [], 12),

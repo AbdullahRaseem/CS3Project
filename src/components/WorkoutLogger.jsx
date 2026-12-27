@@ -10,37 +10,50 @@ import TimerOutlined from "@mui/icons-material/TimerOutlined";
 import VideocamOutlined from "@mui/icons-material/VideocamOutlined";
 import { exerciseUnit, localDay, makeId, volume } from "../data/planner";
 import { readWorkoutProgress, saveWorkoutProgress } from "../data/activeWorkout";
-import { nextTarget } from "../data/coach";
+import { easedSets, easeFor, effortOptions, nextSetAdvice, targetToday } from "../data/readiness";
 import { movementFor } from "../data/repCounter";
 import { bestWeight } from "../data/training";
 import { exerciseTarget } from "../data/workoutPlans";
 import { alertFeedback, cancelRestAlert, scheduleRestAlert, tapFeedback } from "../native";
+import { Choice } from "./CheckIn";
 import ExercisePicker from "./ExercisePicker";
+import LiveFriends from "./LiveFriends";
 import MovementGuide from "./MovementGuide";
+import QuickSet, { SpokenSet } from "./QuickSet";
 import Sheet from "./Sheet";
 import { Elapsed, RestBar, StopwatchTime } from "./Timers";
 import { ExerciseThumbnail } from "./ExerciseVisual";
 
 const RepCounter = lazy(() => import("./RepCounter"));
 
-function makeSets(routine, item) {
-  const target = exerciseTarget(routine, item.id);
-  return Array.from({ length: target.sets }, () => ({
-    id: makeId(), exercise: item.id, weight: "", amount: target.amount, done: false,
+const lastSets = (history, id) => history.find((entry) => entry.sets.some((set) => set.exercise === id))?.sets.filter((set) => set.exercise === id) ?? [];
+
+// Sets start with the coach's target filled in, so a set that goes to plan takes one tap.
+function makeSets(routine, id, { history, catalog, checkin, now }) {
+  const planned = exerciseTarget(routine, id);
+  const target = targetToday(history, id, planned.amount, { catalog, now, checkin });
+  return Array.from({ length: easedSets(planned.sets, easeFor(catalog[id], checkin)) }, () => ({
+    id: makeId(), exercise: id, weight: target?.weight || "", amount: target?.amount ?? planned.amount, done: false,
   }));
 }
 
 const validSet = ({ amount, weight }) => Number.isInteger(Number(amount)) && Number(amount) >= 1 && Number(amount) <= 9999
   && Number.isFinite(Number(weight)) && Number(weight) >= 0 && Number(weight) <= 9999;
 
-export default function WorkoutLogger({ uid, session, history, finish, cancel, catalog, onCreate, minimize }) {
+export default function WorkoutLogger({ uid, shareLive, setShareLive, session, history, finish, cancel, catalog, onCreate, minimize }) {
   const { routine, started, gym } = session;
   const [saved] = useState(() => readWorkoutProgress(uid, started));
   const [rest, setRest] = useState(saved?.rest ?? { until: 0, total: 60 });
   const [autoRest, setAutoRest] = useState(saved?.autoRest ?? true);
   const [notes, setNotes] = useState(saved?.notes ?? "");
   const [ids, setIds] = useState(saved?.ids ?? routine.exercises);
-  const [sets, setSets] = useState(() => saved?.sets ?? routine.exercises.flatMap((id) => makeSets(routine, { id })));
+  // The check-in stops applying once the member asks for their full plan.
+  const [checkin, setCheckin] = useState(saved ? saved.checkin ?? null : session.checkin ?? null);
+  const planning = { history, catalog, checkin, now: started };
+  const [sets, setSets] = useState(() => saved?.sets ?? routine.exercises.flatMap((id) => makeSets(routine, id, planning)));
+  const [effort, setEffort] = useState(saved?.effort ?? {});
+  const [current, setCurrent] = useState(saved?.current ?? "");
+  const [speaking, setSpeaking] = useState(false);
   const [watch, setWatch] = useState(saved?.watch ?? { started: null, elapsed: 0 });
   const [collapsed, setCollapsed] = useState([]);
   const [guide, setGuide] = useState(null);
@@ -53,8 +66,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
   const done = sets.filter((set) => set.done);
 
   useEffect(() => {
-    saveWorkoutProgress(uid, { started, ids, sets, notes, rest, autoRest, watch });
-  }, [uid, started, ids, sets, notes, rest, autoRest, watch]);
+    saveWorkoutProgress(uid, { started, ids, sets, notes, rest, autoRest, watch, checkin, effort, current });
+  }, [uid, started, ids, sets, notes, rest, autoRest, watch, checkin, effort, current]);
 
   // End the countdown once, even if the phone slept through it.
   useEffect(() => {
@@ -100,10 +113,10 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
     if (picker?.replaceId) {
       const old = picker.replaceId;
       setIds(ids.map((id) => id === old ? item.id : id));
-      setSets(sets.filter((set) => set.exercise !== old).concat(makeSets(routine, item)));
+      setSets(sets.filter((set) => set.exercise !== old).concat(makeSets(routine, item.id, planning)));
     } else {
       setIds([...ids, item.id]);
-      setSets([...sets, ...makeSets(routine, item)]);
+      setSets([...sets, ...makeSets(routine, item.id, planning)]);
     }
     setNotice("");
     setPicker(null);
@@ -121,7 +134,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
       return;
     }
     tapFeedback();
-    change(set.id, { done: true, weight });
+    change(set.id, { ...set, done: true, weight });
+    setCurrent(set.exercise);
     setNotice("");
     if (autoRest) startRest(target.rest);
   }
@@ -131,8 +145,32 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
     setSets(sets.map((set) => set.exercise === id && !set.done ? { ...set, amount, weight: weight || set.weight } : set));
   }
 
+  function copyLast(id, previous) {
+    tapFeedback();
+    const own = sets.filter((set) => set.exercise === id);
+    setSets(sets.map((set) => {
+      if (set.exercise !== id || set.done) return set;
+      const { weight, amount } = previous[own.indexOf(set)] ?? previous.at(-1);
+      return { ...set, weight: weight || "", amount };
+    }));
+  }
+
+  // Undoes the lighter plan: full targets, and the sets that were taken off.
+  function restoreFullPlan() {
+    setCheckin(null);
+    setSets(ids.flatMap((id) => {
+      const own = sets.filter((set) => set.exercise === id);
+      const before = makeSets(routine, id, planning);
+      const full = makeSets(routine, id, { ...planning, checkin: null });
+      const [{ weight, amount }] = full;
+      return [...own.map((set) => set.done ? set : { ...set, weight, amount }), ...full.slice(0, Math.max(0, full.length - before.length))];
+    }));
+    setNotice("Your full plan is back.");
+  }
+
   // Counted reps go into the next unfinished set, or a new one when every set is done.
-  function applyCount(id, amount) {
+  function applyCount(id, amount, nearLimit) {
+    if (nearLimit) setEffort({ ...effort, [id]: "hard" });
     const next = sets.find((set) => set.exercise === id && !set.done);
     if (next) change(next.id, { amount });
     else setSets([...sets, { id: makeId(), exercise: id, weight: sets.findLast((set) => set.exercise === id)?.weight ?? "", amount, done: false }]);
@@ -158,6 +196,7 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
     finish({
       id: makeId(), name: routine.name, gym, day: localDay(), created: now,
       duration: Math.floor((now - started) / 1000), sets: logged, notes: notes.trim(),
+      ...(Object.keys(effort).length > 0 && { effort }), ...(eased.length > 0 && { eased }),
     }, keepRoutine ? {
       id: makeId(), name: keepRoutine, gym: "", sets: 3, reps: 10, rest: 60, exercises: [...new Set(logged.map((set) => set.exercise))],
       targets: Object.fromEntries([...new Set(logged.map((set) => set.exercise))].map((id) => {
@@ -167,10 +206,22 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
     } : null);
   }
 
+  const lighter = ids.map((id) => easeFor(catalog[id], checkin)).filter((ease) => ease.sets);
+  const eased = ids.filter((id) => easeFor(catalog[id], checkin).weight < 1);
+  const waiting = (id) => sets.find((set) => set.exercise === id && !set.done);
+  const nextSet = waiting(current) ?? waiting(ids.find(waiting));
+  const nextGroup = sets.filter((set) => set.exercise === nextSet?.exercise);
+  const nextNumber = nextGroup.indexOf(nextSet) + 1;
+  const nextName = catalog[nextSet?.exercise]?.name ?? "Exercise";
+
+  function logNext(patch) {
+    complete({ ...nextSet, ...patch }, exerciseTarget(routine, nextSet.exercise), lastSets(history, nextSet.exercise)[nextNumber - 1]);
+  }
+
   const options = ids.includes(optionsId) ? optionsId : "";
   const optionsLocked = sets.some((set) => set.exercise === options && set.done);
 
-  return <main className="workout-logger">
+  return <main className={"workout-logger" + (nextSet ? " has-quick-set" : "")}>
     <form id="active-workout" onSubmit={requestFinish} noValidate>
       <header className="logger-header">
         <button type="button" className="secondary icon-button" onClick={minimize} aria-label="Minimize workout"><KeyboardArrowDownRounded aria-hidden="true" /></button>
@@ -180,6 +231,10 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
       </header>
 
       <p role="status" className="logger-notice">{notice}</p>
+      {lighter.length > 0 && <div className="logger-coach is-plan"><AutoAwesomeRounded aria-hidden="true" />
+        <p><strong>Today’s plan is lighter</strong> Because {lighter.toSorted((a, b) => b.reason.length - a.reason.length)[0].reason}.</p>
+        <button type="button" className="secondary" onClick={restoreFullPlan}>Use full plan</button></div>}
+      {shareLive && <LiveFriends uid={uid} done={done.length} total={sets.length} />}
       {!ids.length && <div className="panel empty-state"><h2>Add your first exercise</h2>
         <p>Search the library and log sets as you go.</p>
         <button type="button" className="with-icon" onClick={() => setPicker({})}><AddRounded aria-hidden="true" />Add exercise</button></div>}
@@ -187,12 +242,15 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
       {ids.map((id) => {
         const item = catalog[id];
         const unit = exerciseUnit(id, catalog);
-        const previous = history.find((entry) => entry.sets.some((set) => set.exercise === id))?.sets.filter((set) => set.exercise === id) ?? [];
+        const previous = lastSets(history, id);
         const current = sets.filter((set) => set.exercise === id);
         const target = exerciseTarget(routine, id);
         const closed = collapsed.includes(id);
         const exerciseName = item?.name ?? id;
-        const coach = nextTarget(history, id, target.amount, catalog, started);
+        const planned = targetToday(history, id, target.amount, planning);
+        const coach = nextSetAdvice(id, current.filter((set) => set.done), planned?.amount ?? target.amount, catalog) ?? planned;
+        const open = current.filter((set) => !set.done);
+        const filled = coach && open.every((set) => Number(set.weight) === coach.weight && Number(set.amount) === coach.amount);
         const movement = movementFor(item, catalog);
         const allDone = current.length > 0 && current.every((set) => set.done);
         return <section className={"logger-exercise" + (allDone ? " is-complete" : "")} key={id}>
@@ -214,7 +272,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
             {coach && !allDone && <div className="logger-coach">
               <AutoAwesomeRounded aria-hidden="true" />
               <p><strong>Aim for {coach.weight ? coach.weight + " lb × " : ""}{coach.amount}{unit === "Seconds" ? " s" : coach.weight ? "" : " reps"}</strong> {coach.reason}</p>
-              <button type="button" className="secondary" aria-label={"Use the coach’s target for " + exerciseName} onClick={() => applyTarget(id, coach)}>Use</button>
+              {!filled ? <button type="button" className="secondary" aria-label={"Use the coach’s target for " + exerciseName} onClick={() => applyTarget(id, coach)}>Use</button>
+                : previous.length > 0 && <button type="button" className="secondary" aria-label={"Use last time’s numbers for " + exerciseName} onClick={() => copyLast(id, previous)}>Last time</button>}
             </div>}
             <div className="logger-set-grid logger-set-head" aria-hidden="true">
               <span>Set</span><span>Last time</span><span>{unit === "Minutes" ? "" : "lb"}</span><span>{unit}</span><span /><span />
@@ -239,11 +298,13 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
                 }}><CloseRounded aria-hidden="true" /></button>
               </div>;
             })}
+            {allDone && <div className="logger-effort"><span>How did that feel?</span>
+              <Choice label={"How " + exerciseName + " felt"} options={effortOptions} value={effort[id]} onChange={(value) => setEffort({ ...effort, [id]: value })} /></div>}
             <button type="button" className="secondary logger-add-set with-icon" onClick={() => setSets([...sets, {
               id: makeId(), exercise: id, weight: current.at(-1)?.weight ?? "", amount: current.at(-1)?.amount || target.amount, done: false,
             }])}><AddRounded aria-hidden="true" />Add set</button>
             {movement && <button type="button" className="ghost with-icon logger-count" onClick={() => setCounting({ item, movement })}
-              aria-label={"Count reps with the camera for " + exerciseName}><VideocamOutlined aria-hidden="true" />Count reps with camera</button>}
+              aria-label={"Count reps and check form with the camera for " + exerciseName}><VideocamOutlined aria-hidden="true" />Count reps and check form</button>}
           </div>
         </section>;
       })}
@@ -257,9 +318,16 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
     </form>
 
     {rest.until > 0 && <RestBar until={rest.until} total={rest.total} onAdjust={adjustRest} onSkip={skipRest} />}
+    {nextSet && !(rest.until > 0) && <QuickSet name={nextName} number={nextNumber} total={nextGroup.length} unit={exerciseUnit(nextSet.exercise, catalog)}
+      weight={nextSet.weight} amount={nextSet.amount} onChange={(patch) => change(nextSet.id, patch)} onDone={() => logNext()} onSpeak={() => setSpeaking(true)} />}
+    {speaking && nextSet && <SpokenSet name={nextName} unit={exerciseUnit(nextSet.exercise, catalog)} onClose={() => setSpeaking(false)} onUse={({ effort: felt, ...patch }) => {
+      if (felt) setEffort({ ...effort, [nextSet.exercise]: felt });
+      setSpeaking(false);
+      logNext(patch);
+    }} />}
 
     {counting && <Suspense fallback={null}><RepCounter exercise={counting.item} movement={counting.movement}
-      onUse={(amount) => applyCount(counting.item.id, amount)} onClose={() => setCounting(null)} /></Suspense>}
+      onUse={(amount, nearLimit) => applyCount(counting.item.id, amount, nearLimit)} onClose={() => setCounting(null)} /></Suspense>}
     {guide && <MovementGuide initialExercise={guide} catalog={catalog} close={() => setGuide(null)} />}
     {picker && <ExercisePicker exercises={Object.values(catalog)} history={history} excluded={ids}
       onCreate={onCreate} onAdd={addExercise} mode={picker.replaceId ? "Swap" : "Add"} onClose={() => setPicker(null)} />}
@@ -291,6 +359,8 @@ export default function WorkoutLogger({ uid, session, history, finish, cancel, c
       <div className="actions">{[30, 60, 90, 120, 180].map((seconds) => <button type="button" className="secondary" key={seconds}
         onClick={() => { startRest(seconds); setToolsOpen(false); }}>{seconds}s</button>)}</div>
       <label className="check"><input type="checkbox" checked={autoRest} onChange={(event) => setAutoRest(event.target.checked)} />Start resting when I complete a set</label>
+      <label className="check"><input type="checkbox" checked={shareLive} onChange={(event) => setShareLive(event.target.checked)} />Train with friends</label>
+      <p className="muted">Friends who follow you back see that you’re training and how many sets you’ve done, while this workout is open. You see theirs.</p>
       <label className="sheet-field">Workout notes<textarea placeholder="How did it feel?" maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
     </Sheet>}
 

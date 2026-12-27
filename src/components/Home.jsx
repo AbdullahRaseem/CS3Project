@@ -14,9 +14,11 @@ import usePlannerData from "./usePlannerData";
 import HomeDashboard from "./HomeDashboard";
 import Training from "./Training";
 import { Elapsed } from "./Timers";
-import { catalog as builtInCatalog, defaultGyms, newRoutine } from "../data/planner";
+import { catalog as builtInCatalog, defaultGyms, localDay, newRoutine } from "../data/planner";
 import { clearActiveWorkout, readActiveWorkout, saveActiveWorkout } from "../data/activeWorkout";
 import { clearInviteUrl, incomingInviteToken, inviteTokenFrom } from "../data/friendInvites";
+import { todaysCheckin } from "../data/readiness";
+import { useChallengeSync } from "../data/challenges";
 import { makeRoutineCopy } from "../data/sharedRoutines";
 import { cancelRestAlert, listenForBackButton, listenForLinks } from "../native";
 
@@ -59,6 +61,7 @@ function SyncBadge({ status, onClick }) {
 
 function Home({ user, onLogout }) {
   const { data, update, storageError, today, syncStatus, retrySync, loaded } = usePlannerData(user);
+  useChallengeSync(user.uid, data, loaded);
   const catalog = useMemo(() => ({
     ...builtInCatalog, ...Object.fromEntries(data.customExercises.map((item) => [item.id, item])),
   }), [data.customExercises]);
@@ -111,7 +114,7 @@ function Home({ user, onLogout }) {
 
   function startWorkout(routine, scheduledId) {
     if (!session) {
-      const next = { routine, gym: routine.gym || gym.id, started: new Date().getTime(), scheduledId };
+      const next = { routine, gym: routine.gym || gym.id, started: new Date().getTime(), scheduledId, checkin: todaysCheckin(data.preferences, localDay()) };
       saveActiveWorkout(user.uid, next);
       setSession(next);
     }
@@ -205,7 +208,7 @@ function Home({ user, onLogout }) {
         {/unavailable/.test(syncStatus) ? "Your saved data couldn’t be loaded. Open Profile to retry."
           : <><span className="app-spinner" aria-hidden="true" />Loading your saved data…</>}</p>}
 
-      {activePage === "Home" && <HomeDashboard user={user} data={data} catalog={catalog} today={today} displayName={displayName} gym={gym} gyms={gyms} session={session}
+      {activePage === "Home" && <HomeDashboard user={user} data={data} catalog={catalog} today={today} displayName={displayName} gym={gym} gyms={gyms} session={session} update={update}
         navigate={navigate} start={startWorkout} startEmpty={() => startWorkout({ ...newRoutine(), name: "Quick workout" })}
         openWorkout={openWorkout} selectGym={(id) => update({ selectedGym: id, gyms })} />}
 
@@ -232,11 +235,11 @@ function Home({ user, onLogout }) {
             openMessages={openPeople} openPeople={() => navigate("People")} inviteToken={inviteToken} dismissInvite={dismissInvite} />
         </div>}
         {activePage === "Activity" && <div className="planner tracking-pages">
-          <FriendActivity user={user} routines={data.routines} openPeople={openPeople}
+          <FriendActivity user={user} data={data} update={update} today={today} routines={data.routines} openPeople={openPeople}
             importRoutine={importRoutine} initialRoutine={activityRoutine} />
         </div>}
         {activePage === "Nutrition" && <div className="planner tracking-pages">
-          <Nutrition data={data} update={update} today={today} shareToCommunity={shareToCommunity} />
+          <Nutrition uid={user.uid} data={data} update={update} today={today} shareToCommunity={shareToCommunity} />
         </div>}
         {["Progress", "Calendar"].includes(activePage) && <div className="planner tracking-pages">
           <Tracker catalog={catalog} gym={gym} key={activePage === "Calendar" ? calendarDay ?? "Calendar" : activePage} page={activePage} data={{ ...data, gyms }} update={update} today={today}

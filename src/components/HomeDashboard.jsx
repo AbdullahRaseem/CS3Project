@@ -8,7 +8,7 @@ import { dateLabel, localDay, starterRoutines, volume } from "../data/planner";
 import { diaryFields, diaryTotals } from "../data/mealPlans";
 import { useFriendActivity } from "../data/friendActivity";
 import { useConnections } from "../data/social";
-import { weekOf } from "../data/training";
+import { weekOf, weekStreak } from "../data/training";
 import { workoutMetadata } from "../data/workoutPlans";
 import CoachCard from "./CoachCard";
 import { Elapsed } from "./Timers";
@@ -25,7 +25,7 @@ function greeting() {
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function HomeDashboard({ user, data, catalog, today, displayName, gym, gyms, session, navigate, start, startEmpty, openWorkout, selectGym }) {
+export default function HomeDashboard({ user, data, catalog, today, displayName, gym, gyms, session, update, navigate, start, startEmpty, openWorkout, selectGym }) {
   const [selectedDay, setSelectedDay] = useState(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const day = selectedDay ?? today;
@@ -42,6 +42,8 @@ export default function HomeDashboard({ user, data, catalog, today, displayName,
   const meals = data.meals.filter((entry) => entry.day === today);
   const totals = diaryTotals(meals);
   const last = data.history[0];
+  const weeklyGoal = data.preferences.weeklyGoal ?? 3;
+  const streak = weekStreak(data.history, today, weeklyGoal);
 
   return <main className="gym-dashboard">
     <section aria-labelledby="dashboard-title">
@@ -70,7 +72,7 @@ export default function HomeDashboard({ user, data, catalog, today, displayName,
     <DayWorkout day={day} today={today} session={session} schedule={schedule} logged={data.history.filter((item) => item.day === day)}
       catalog={catalog} navigate={navigate} start={start} startEmpty={startEmpty} />
 
-    <CoachCard uid={user.uid} data={data} gym={gym} catalog={catalog} busy={Boolean(session)} start={start} />
+    <CoachCard uid={user.uid} data={data} update={update} today={today} gym={gym} catalog={catalog} busy={Boolean(session)} start={start} />
 
     <section className="dashboard-section" aria-labelledby="dashboard-routines-title">
       <div className="dashboard-section-heading">
@@ -97,6 +99,12 @@ export default function HomeDashboard({ user, data, catalog, today, displayName,
             <div><dt>Sets</dt><dd>{weekEntries.reduce((sum, item) => sum + item.sets.length, 0)}</dd></div>
             <div><dt>Volume</dt><dd>{Math.round(weekEntries.reduce((sum, item) => sum + volume(item.sets), 0)).toLocaleString()} <small>lb</small></dd></div>
           </dl>
+          <div className="dashboard-streak">
+            <strong>{streak ? `${streak}-week streak` : "Start a streak"}</strong>
+            <label>Weekly goal<select value={weeklyGoal} onChange={(event) => update({ preferences: { ...data.preferences, weeklyGoal: Number(event.target.value) } })}>
+              {[1, 2, 3, 4, 5, 6, 7].map((count) => <option key={count} value={count}>{plural(count, "workout")}</option>)}
+            </select></label>
+          </div>
           <p>{last ? `Last workout: ${last.name}, ${dateLabel(last.day)}` : "Your totals appear after your first workout."}</p>
         </div>
       </section>

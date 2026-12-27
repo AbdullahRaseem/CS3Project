@@ -144,3 +144,42 @@
 .planner .logger-coach p, .logger-coach p { flex: 1; margin: 0; font-size: 0.84rem; line-height: 1.35; color: var(--gym-muted); }
 .logger-coach strong { display: block; color: var(--gym-text); font-size: 0.92rem; }
 .logger-count { width: 100%; justify-content: center; margin-top: 4px; }
+.logger-coach.is-plan { margin-bottom: 14px; }
+.planner .logger-coach > button { flex: none; min-height: 40px; padding-inline: 12px; font-size: 0.88rem; }
+.logger-effort { margin-top: 10px; }
+.logger-effort > span { display: block; margin-bottom: 6px; color: var(--gym-muted); font-size: 0.88rem; }
+.choice-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.choice-row.is-wrap { display: flex; flex-wrap: wrap; }
+.planner .choice-row button { min-height: 44px; padding-inline: 10px; font-size: 0.92rem; }
+.planner .choice-row button[aria-pressed="true"] { border-color: var(--gym-accent); background: var(--gym-selected); }
+.planner .check-in h3 { margin: 16px 0 8px; }
+.planner .check-in h3:first-child { margin-top: 0; }
+.planner .check-in .muted { margin-top: 18px; font-size: 0.86rem; }
+
+.workout-logger.has-quick-set { padding-bottom: 118px; }
+.quick-set {
+  position: fixed;
+  z-index: 55;
+  left: 50%;
+  bottom: calc(10px + var(--safe-bottom));
+  width: min(calc(100% - 20px), 460px);
+  transform: translateX(-50%);
+  padding: 9px 10px 10px;
+  border: 1px solid var(--gym-border);
+  border-radius: 26px;
+  background: var(--gym-glass);
+  -webkit-backdrop-filter: var(--gym-blur);
+  backdrop-filter: var(--gym-blur);
+  box-shadow: var(--gym-edge), var(--gym-shadow);
+}
+.keyboard-open .quick-set { display: none; }
+.quick-set > p { display: flex; justify-content: space-between; gap: 12px; margin: 0 6px 7px; font-size: 0.86rem; }
+.quick-set > p strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-set > p span { flex: none; color: var(--gym-muted); }
+.quick-set > div { display: flex; align-items: center; gap: 7px; }
+.quick-stepper { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; border-radius: 16px; background: var(--gym-field); }
+.quick-stepper span { display: grid; justify-items: center; line-height: 1.1; }
+.quick-stepper strong { font-size: 1.1rem; }
+.quick-stepper small { color: var(--gym-muted); font-size: 0.7rem; }
+.planner .quick-stepper button { width: 38px; min-height: 48px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 1.3rem; }
+.planner .quick-set .icon-button { flex: none; width: 46px; min-height: 48px; border-radius: 16px; }

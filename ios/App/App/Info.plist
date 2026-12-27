@@ -25,9 +25,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>GymFit uses the camera to scan food barcodes, count your reps, and take photos for community posts. Barcode and rep video stays on your device.</string>
+	<string>GymFit uses the camera to scan food barcodes, count your reps, check your form, and take photos of meals and for community posts. Barcode and workout video stays on your device.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>GymFit listens only while you say a set out loud, such as “135 for 8”.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>GymFit turns a set you say out loud into weight and reps.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>GymFit opens your photos so you can choose one for a community post or read a barcode.</string>
+	<string>GymFit opens your photos so you can choose one for a community post, estimate a meal, or read a barcode.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

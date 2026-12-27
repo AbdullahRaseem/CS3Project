@@ -6,6 +6,7 @@ import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import { postActivity, removeActivity, useFriendActivity } from "../data/friendActivity";
 import { useConnections, useMemberProfile } from "../data/social";
+import FriendChallenges from "./FriendChallenges";
 import ReportSheet from "./ReportSheet";
 import SharedWorkoutTargets from "./SharedWorkoutTargets";
 import "./FriendActivity.css";
@@ -19,8 +20,8 @@ function Initials({ name }) {
   </span>;
 }
 
-export default function FriendActivity({ user, routines, openPeople, importRoutine, initialRoutine }) {
-  const { friends, loading: connectionsLoading, error: connectionError } = useConnections(user);
+export default function FriendActivity({ user, data, update, today, routines, openPeople, importRoutine, initialRoutine }) {
+  const { friends, blocked, loading: connectionsLoading, error: connectionError } = useConnections(user);
   const { profile, loading: profileLoading, error: profileError } = useMemberProfile(user.uid);
   const activity = useFriendActivity(user.uid, friends);
   const [mode, setMode] = useState("all");
@@ -97,6 +98,8 @@ export default function FriendActivity({ user, routines, openPeople, importRouti
         <button type="submit" disabled={working}>{working ? "Posting…" : "Post to friends"}</button>
       </div>
     </form>}
+
+    {!connectionsLoading && !connectionError && <FriendChallenges uid={user.uid} friends={friends} blocked={blocked} data={data} update={update} today={today} />}
 
     <div className="activity-tabs" role="group" aria-label="Activity filters">
       {[["all", "All updates"], ["friends", "Friends"], ["mine", "My posts"]].map(([key, label]) => (

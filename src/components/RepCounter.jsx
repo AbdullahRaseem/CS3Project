@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import CameraswitchRounded from "@mui/icons-material/CameraswitchRounded";
+import { formSummary, repCue } from "../data/formCheck";
 import { createRepCounter } from "../data/repCounter";
 import { loadPoseModel } from "../data/poseModel";
 import { alertFeedback, tapFeedback } from "../native";
@@ -15,6 +16,9 @@ export default function RepCounter({ exercise, movement, onUse, onClose }) {
   const [reps, setReps] = useState(0);
   const [seconds, setSeconds] = useState(readySeconds);
   const [visible, setVisible] = useState(true);
+  const [form, setForm] = useState([]);
+  const [cue, setCue] = useState("");
+  const summary = formSummary(form, movement);
   const { video, status, message } = useCamera(facing);
   const canvas = useRef(null);
   const live = status === "ready" && model.status === "ready";
@@ -87,9 +91,12 @@ export default function RepCounter({ exercise, movement, onUse, onClose }) {
       const result = counter.update(landmarks[0] ?? [], worldLandmarks[0] ?? [], time);
       if (result.visible) lastSeen = time;
       setVisible(time - lastSeen < 1200);
+      if (result.partial) setCue("Too short to count");
       if (result.counted) {
         tapFeedback();
         setReps((value) => value + 1);
+        setForm((value) => [...value, result.rep]);
+        setCue(repCue(result.rep, movement));
       }
     }
     frame = requestAnimationFrame(run);
@@ -103,12 +110,13 @@ export default function RepCounter({ exercise, movement, onUse, onClose }) {
       : visible ? "Counting. Move at a steady pace." : "I can’t see you clearly. " + movement.tip);
 
   return <Sheet title={"Count reps: " + exercise.name} onClose={onClose} className="rep-counter" footer={<>
-    <button type="button" disabled={!reps} onClick={() => onUse(reps)}>Use {reps} {reps === 1 ? "rep" : "reps"}</button>
-    <button type="button" className="secondary" disabled={!live} onClick={() => { setReps(0); setSeconds(readySeconds); setVisible(true); }}>Start over</button></>}>
+    <button type="button" disabled={!reps} onClick={() => onUse(reps, summary?.nearLimit)}>Use {reps} {reps === 1 ? "rep" : "reps"}</button>
+    <button type="button" className="secondary" disabled={!live} onClick={() => { setReps(0); setForm([]); setCue(""); setSeconds(readySeconds); setVisible(true); }}>Start over</button></>}>
     <div className={"camera-view" + (facing === "user" ? " is-mirrored" : "")} hidden={failed}>
       <video ref={video} muted playsInline aria-label="Camera preview" />
       <canvas ref={canvas} aria-hidden="true" />
       <strong className="rep-count" aria-live="polite" aria-label={counting ? `${reps} reps` : `Starting in ${seconds}`}>{counting ? reps : live ? seconds : ""}</strong>
+      {cue && counting && <span className="rep-cue" role="status">{cue}</span>}
       <button type="button" className="secondary icon-button camera-flip" aria-label="Switch camera"
         onClick={() => setFacing(facing === "user" ? "environment" : "user")}><CameraswitchRounded aria-hidden="true" /></button>
     </div>
@@ -118,6 +126,11 @@ export default function RepCounter({ exercise, movement, onUse, onClose }) {
       <button type="button" className="secondary" aria-label="One rep fewer" disabled={!reps} onClick={() => setReps(reps - 1)}>−1</button>
       <button type="button" className="secondary" aria-label="One rep more" onClick={() => setReps(reps + 1)}>+1</button>
     </div>
-    <p className="muted">Video stays on this device and isn’t recorded. Counts can be off, so check before you save.</p>
+    {summary && <section className="form-check" aria-label="Form check">
+      <h3>Form check</h3>
+      <dl>{summary.rows.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      {summary.tips.map((tip) => <p key={tip}>{tip}</p>)}
+    </section>}
+    <p className="muted">Video stays on this device and isn’t recorded. Counts and form checks are estimates from one camera, so they can be off. They can’t tell you if a lift is safe for you.</p>
   </Sheet>;
 }

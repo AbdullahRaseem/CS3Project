@@ -369,7 +369,11 @@
 .coach-recovery meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: 99px; background: var(--gym-secondary); }
 .coach-recovery meter::-webkit-meter-optimum-value { border-radius: 99px; background: var(--gym-accent); }
 .coach-recovery meter::-moz-meter-bar { border-radius: 99px; background: var(--gym-accent); }
-.coach-ask { width: 100%; margin-top: 10px; }
+.coach-ask, .coach-check { width: 100%; margin-top: 10px; }
+.coach-check { justify-content: center; gap: 12px; }
+.coach-check span { min-width: 0; flex: 1; text-align: left; color: var(--gym-muted); font-size: 0.9rem; }
+.coach-check span::first-letter { text-transform: uppercase; }
+.coach-check strong { color: var(--gym-accent); font-size: 0.9rem; }
 .coach-context { max-height: 40svh; overflow: auto; margin: 8px 0 0; padding: 12px; border-radius: 14px; background: var(--gym-field); font: inherit; font-size: 0.84rem; white-space: pre-wrap; }
 .coach-starters { display: grid; gap: 8px; }
 .coach-messages { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 0; }
@@ -378,3 +382,6 @@
 .coach-compose { flex: 1; display: flex; align-items: flex-end; gap: 8px; }
 .planner .coach-compose textarea { flex: 1; min-height: 44px; max-height: 120px; padding: 10px 15px; border-radius: 22px; field-sizing: content; resize: none; }
 .planner .coach-compose .icon-button { flex: none; min-height: 44px; border-radius: 50%; }
+.dashboard-streak { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--gym-divider); }
+.dashboard-streak label { display: flex; align-items: center; gap: 8px; color: var(--gym-muted); font-size: 0.86rem; }
+.dashboard-streak select { min-height: 40px; padding: 0 10px; border: 1px solid var(--gym-divider); border-radius: 12px; background: var(--gym-field); color: var(--gym-text); font: inherit; font-size: 1rem; }

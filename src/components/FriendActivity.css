@@ -23,3 +23,26 @@
 .activity-empty-icon { color: var(--gym-accent); }
 .activity-empty-icon svg { font-size: 2rem; }
 .activity-empty p { max-width: 24rem; margin-inline: auto; }
+.challenge-list > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.planner .challenge-list h2 { margin: 0; }
+.challenge { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--gym-divider); }
+.challenge > svg { color: var(--gym-accent); }
+.planner .challenge h3 { margin: 0; font-size: 1.04rem; }
+.planner .panel .challenge p { margin: 0; font-size: 0.88rem; }
+.challenge > :is(ol, .actions) { grid-column: 1 / -1; }
+.challenge > .actions:empty { display: none; }
+.challenge ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.challenge li { display: grid; grid-template-columns: minmax(0, 7rem) 1fr auto; align-items: center; gap: 10px; padding: 5px 0; font-size: 0.94rem; }
+.challenge li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.challenge li.is-done strong { color: var(--gym-good); }
+.challenge meter { width: 100%; height: 8px; border: 0; border-radius: 99px; background: var(--gym-secondary); appearance: none; }
+.challenge meter::-webkit-meter-inner-element { display: block; }
+.challenge meter::-webkit-meter-bar { height: 8px; border: 0; border-radius: 99px; background: var(--gym-secondary); }
+.challenge meter::-webkit-meter-optimum-value { border-radius: 99px; background: var(--gym-accent); }
+.challenge meter::-moz-meter-bar { border-radius: 99px; background: var(--gym-accent); }
+.live-list { list-style: none; margin: 0; padding: 0; }
+.live-list li { display: flex; align-items: center; gap: 12px; padding: 7px 4px; }
+.live-list li > span:last-child { margin-left: auto; color: var(--gym-muted); font-variant-numeric: tabular-nums; }
+.live-friends { margin-bottom: 14px; padding: 8px 14px; border-radius: 18px; background: var(--gym-secondary); }
+.planner .live-friends p { margin: 4px 0; color: var(--gym-muted); font-size: 0.9rem; }
+.planner .challenge > .actions { margin: 0; }

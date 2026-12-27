@@ -15,6 +15,8 @@ import { localDay, makeId } from "../data/planner";
 import "./Nutrition.css";
 
 const BarcodeScanner = lazy(() => import("./BarcodeScanner"));
+const MealPhoto = lazy(() => import("./MealPhoto"));
+const photoReady = Boolean(import.meta.env.VITE_RECAPTCHA_SITE_KEY);
 
 const mealGroups = [
   ["Breakfast", CoffeeOutlined],
@@ -131,7 +133,7 @@ function FoodLabelForm({ onAdd, quick = false }) {
   </form>;
 }
 
-function DiaryPicker({ meal, foods, recipes, onLog, onClose }) {
+function DiaryPicker({ uid, meal, foods, recipes, onLog, onLogMany, onClose }) {
   const dialog = useRef(null);
   const [source, setSource] = useState("Foods");
   const [query, setQuery] = useState("");
@@ -162,10 +164,11 @@ function DiaryPicker({ meal, foods, recipes, onLog, onClose }) {
     </header>
     <div className="gymfit-dialog-body">
       <div className="nutrition-tabs is-four" role="group" aria-label="Food sources">
-        {["Foods", "Recipes", "Quick entry", "Scan"].map((option) => <button key={option} type="button"
+        {["Foods", "Recipes", "Quick entry", "Scan", ...(photoReady ? ["Photo"] : [])].map((option) => <button key={option} type="button"
           className="secondary" aria-pressed={source === option} onClick={() => { setQuery(""); setSource(option); }}>{option}</button>)}
       </div>
-      {source === "Scan" ? <Suspense fallback={<p role="status">Opening the scanner…</p>}>
+      {source === "Photo" ? <Suspense fallback={<p role="status">Opening…</p>}><MealPhoto uid={uid} onLog={onLogMany} /></Suspense>
+        : source === "Scan" ? <Suspense fallback={<p role="status">Opening the scanner…</p>}>
         <BarcodeScanner foods={foods} onLog={onLog} onManual={() => setSource("Quick entry")} /></Suspense>
         : source === "Quick entry" ? <FoodLabelForm quick onAdd={(food, keep) => onLog(food, 1, keep)} /> : <>
         <label>Search {source.toLowerCase()}<input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
@@ -297,7 +300,7 @@ function MealPlans({ plans, update, setStatus, shareToCommunity }) {
   </div>;
 }
 
-export default function Nutrition({ data, update, today, shareToCommunity }) {
+export default function Nutrition({ uid, data, update, today, shareToCommunity }) {
   const [day, setDay] = useState(today);
   const [view, setView] = useState("Diary");
   const [meal, setMeal] = useState(null);
@@ -325,6 +328,12 @@ export default function Nutrition({ data, update, today, shareToCommunity }) {
     setStatus(`${entry.name} added to ${meal.toLowerCase()}.`);
     setMeal(null);
     return true;
+  }
+
+  function logMany(items) {
+    if (!update({ meals: [...items.map((food) => ({ ...food, id: makeId(), day, meal, servings: 1 })), ...data.meals] })) return;
+    setStatus(`${items.length === 1 ? items[0].name : items.length + " foods"} added to ${meal.toLowerCase()}.`);
+    setMeal(null);
   }
 
   function removeEntry(id) {
@@ -437,6 +446,6 @@ export default function Nutrition({ data, update, today, shareToCommunity }) {
 
     {view === "Meal plans" && <MealPlans plans={data.mealPlans ?? []} update={update} setStatus={setStatus} shareToCommunity={shareToCommunity} />}
 
-    {meal && <DiaryPicker meal={meal} foods={foods} recipes={data.recipes} onLog={log} onClose={() => setMeal(null)} />}
+    {meal && <DiaryPicker uid={uid} onLogMany={logMany} meal={meal} foods={foods} recipes={data.recipes} onLog={log} onClose={() => setMeal(null)} />}
   </main>;
 }

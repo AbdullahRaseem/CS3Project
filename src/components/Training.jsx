@@ -28,7 +28,8 @@ export default function Training({ uid, data, update, gym, session, start, finis
   const [excluded, setExcluded] = useState({});
   const excludedHere = excluded[gym.id] ?? [];
   const showGenerator = generatorOpen || (focus?.revision != null && focus.revision !== selection.revision);
-  if (session) return <WorkoutLogger key={session.started} uid={uid} session={session} history={data.history} catalog={catalog}
+  if (session) return <WorkoutLogger key={session.started} uid={uid} shareLive={data.preferences.shareLive === true}
+    setShareLive={(shareLive) => update({ preferences: { ...data.preferences, shareLive } })} session={session} history={data.history} catalog={catalog}
     onCreate={createExercise} finish={finish} cancel={cancel} minimize={minimize} />;
 
   function createExercise(item) {

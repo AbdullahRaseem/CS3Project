@@ -20,3 +20,12 @@
 .planner .camera-view .camera-flip.icon-button { position: absolute; top: 10px; right: 10px; border-radius: 50%; background: rgb(6 13 28 / 78%); }
 .rep-adjust { align-items: center; }
 .rep-adjust span { flex: 1; color: var(--gym-muted); }
+.rep-cue { position: absolute; right: 14px; bottom: 18px; padding: 7px 14px; border-radius: 99px; background: rgb(6 13 28 / 78%); font-weight: 680; }
+.form-check { padding: 14px 16px; border-radius: 20px; background: var(--gym-glint-panel); box-shadow: var(--gym-edge); }
+.planner .form-check h3 { margin: 0 0 6px; }
+.form-check dl { margin: 0; }
+.form-check dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--gym-divider); font-size: 0.94rem; }
+.form-check dt { color: var(--gym-muted); }
+.form-check dd { margin: 0; font-weight: 640; text-align: right; }
+.planner .form-check p { margin: 10px 0 0; font-size: 0.92rem; }
+.planner .rep-adjust + .form-check { margin-top: 12px; }
